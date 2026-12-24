@@ -65,8 +65,8 @@ portal/components/ (GradientMesh, Glass, ProviderCard, AccuracyMeter, KeyTester,
    embedding-model picker (only embed-capable providers; explain Groq/Anthropic have
    none), OpenRouter custom-model-id field. Config persists in localStorage under the
    key shared with the widget (`llmConfig.ts`); keys NEVER sent anywhere except the
-   validate probe + per-request headers; say exactly that in the UI ("your key never
-   leaves this browser"). The Demo-mode card sits first, showing today's remaining
+   validate probe + per-request headers; say exactly that in the UI ("your key is
+   saved only in this browser, sent with each request, never stored on the server"). The Demo-mode card sits first, showing today's remaining
    shared budget and the free-tier honesty copy.
 5. **Trial UX**: workspace cards show "Trial 1 of 2" badges; at 2, the create button
    becomes "Unlock more →" routing to the gate. The embed-mismatch 409 (changed embed
