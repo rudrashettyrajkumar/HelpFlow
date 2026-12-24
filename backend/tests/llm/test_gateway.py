@@ -46,7 +46,7 @@ def _no_demo_budget_limit(monkeypatch):
     monkeypatch.setattr(demo_budget, "check_and_increment", AsyncMock(return_value=None))
 
 
-def _byok_cfg(provider="openrouter", model="nvidia/nemotron-3-nano-30b-a3b:free"):
+def _byok_cfg(provider="openrouter", model="nvidia/nemotron-3.5-lightning:free"):
     return RunConfig(chat=Selection(provider=provider, model=model, api_key="user-key"))
 
 
@@ -68,7 +68,7 @@ async def test_byok_chat_failure_raises_after_exactly_one_attempt(monkeypatch):
 
     assert len(calls) == 1  # BYOK: no server-side fallback
     assert calls[0] == cfg.chat
-    assert "nemotron-3-nano" in exc_info.value.user_detail
+    assert "nemotron-3.5-lightning" in exc_info.value.user_detail
 
 
 async def test_byok_never_touches_the_demo_budget(monkeypatch):
@@ -87,9 +87,9 @@ async def test_byok_never_touches_the_demo_budget(monkeypatch):
 
 
 async def test_demo_mode_fails_over_to_the_second_deployment(monkeypatch):
-    primary = Selection(provider="groq", model="llama-3.3-70b-versatile", api_key="groq-key")
+    primary = Selection(provider="groq", model="openai/gpt-oss-120b", api_key="groq-key")
     fallback = Selection(
-        provider="openrouter", model="nvidia/nemotron-3-super-120b-a12b:free", api_key="or-key"
+        provider="openrouter", model="google/gemma-4-31b-it:free", api_key="or-key"
     )
     monkeypatch.setattr(factory, "demo_chain", lambda role: [primary, fallback])
 
@@ -106,9 +106,9 @@ async def test_demo_mode_fails_over_to_the_second_deployment(monkeypatch):
 
 async def test_demo_mode_all_deployments_failing_raises_unavailable(monkeypatch):
     chain = [
-        Selection(provider="groq", model="llama-3.3-70b-versatile", api_key="groq-key"),
+        Selection(provider="groq", model="openai/gpt-oss-120b", api_key="groq-key"),
         Selection(
-            provider="openrouter", model="nvidia/nemotron-3-super-120b-a12b:free", api_key="or-key"
+            provider="openrouter", model="google/gemma-4-31b-it:free", api_key="or-key"
         ),
     ]
     monkeypatch.setattr(factory, "demo_chain", lambda role: chain)
@@ -147,7 +147,7 @@ async def test_stream_holds_semaphore_and_raises_stream_interrupted_mid_stream(m
         ),
     )
     monkeypatch.setattr(factory, "demo_chain", lambda role: [
-        Selection(provider="groq", model="llama-3.3-70b-versatile", api_key="k")
+        Selection(provider="groq", model="openai/gpt-oss-120b", api_key="k")
     ])
 
     tokens = []

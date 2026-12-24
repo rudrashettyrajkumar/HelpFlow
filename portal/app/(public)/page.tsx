@@ -122,7 +122,7 @@ export default function LandingPage() {
               tagline="Your own free key, no card"
               points={[
                 'Bring a Groq and/or OpenRouter key — genuinely free',
-                'Curated open-source models: Nemotron, Llama 3.3, GPT-OSS, Qwen3',
+                'Curated open-source models: GPT-OSS, Gemma 4, Nemotron',
                 'Your quota, not a shared one — no rate-limit surprises',
               ]}
             />

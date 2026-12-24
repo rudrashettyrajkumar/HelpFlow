@@ -50,14 +50,21 @@ class Settings(BaseSettings):
     # ("*") but overridable per deploy.
     FRONTEND_ORIGIN: str = "*"
 
-    # --- Demo-mode models (v2, spec E4 Req 9 — migrate by env alone; never
-    # touch agent code). Free-tier open-source ONLY (ARCHITECTURE §4.3):
-    # Groq's Llama 3.3 70B primary for both roles, OpenRouter's NVIDIA
-    # Nemotron 3 Super the diverse fallback (`llm/factory.py:demo_chain`).
+    # --- Demo-mode models: THE place to change them (env overrides, no code
+    # edits). Free-tier, open-weight models only (ARCHITECTURE §4.3). Providers
+    # retire models at short notice; `python -m backend.scripts.check_models`
+    # compares these and the BYOK catalog with the live provider lists.
     # BYOK requests ignore these entirely (`llm/runconfig.py`).
-    DEMO_REWRITER_MODEL: str = "groq/llama-3.3-70b-versatile"
-    DEMO_ANSWERER_MODEL: str = "groq/llama-3.3-70b-versatile"
-    DEMO_EMBED_MODEL: str = "openrouter/nvidia/llama-nemotron-embed-vl-1b-v2:free"
+    DEMO_REWRITER_MODEL: str = "groq/openai/gpt-oss-120b"
+    DEMO_ANSWERER_MODEL: str = "groq/openai/gpt-oss-120b"
+    # Comma-separated, tried in order after the primary. Keep two providers in
+    # the list so an outage of one still leaves an answer.
+    DEMO_FALLBACK_MODELS: str = (
+        "openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-20b"
+    )
+    # Must return 768 dimensions. Changing it needs a re-crawl: vectors from two
+    # models are not comparable.
+    DEMO_EMBED_MODEL: str = "openrouter/nvidia/nemotron-3.5-embed-1b:free"
 
     # --- Provider credentials (demo mode only; BYOK keys arrive per-request) --
     OPENROUTER_API_KEY: str | None = None  # primary gateway (chat + embeddings)
@@ -152,6 +159,22 @@ class Settings(BaseSettings):
     RATE_MESSAGES_PER_CONVO_HOUR: int = 30
     RATE_MESSAGES_PER_TENANT_DAY: int = 200
     RATE_CRAWLS_PER_TENANT_DAY: int = 4
+    # Per caller IP (`utils/client_ip.py`), except the per-email login limit,
+    # which slows down password guessing spread over many addresses.
+    RATE_LOGIN_PER_IP_15MIN: int = 20
+    RATE_LOGIN_PER_EMAIL_HOUR: int = 50
+    RATE_REGISTER_PER_IP_HOUR: int = 10
+    RATE_KEY_VALIDATE_PER_IP_HOUR: int = 30
+    RATE_MESSAGES_PER_IP_HOUR: int = 60
+    # The header your hosting proxy sets to the real client address (Railway:
+    # X-Real-IP). Leave empty when nothing sits in front of the app: clients
+    # could forge it.
+    CLIENT_IP_HEADER: str = ""
+    MAX_REQUEST_BYTES: int = 256 * 1024
+
+    @property
+    def demo_fallback_models(self) -> list[str]:
+        return [part.strip() for part in self.DEMO_FALLBACK_MODELS.split(",") if part.strip()]
 
     @property
     def sensitive_intents(self) -> frozenset[str]:
@@ -172,6 +195,10 @@ class Settings(BaseSettings):
         *dev* box still boots so the developer can work on the parts that are
         wired up. A half-configured *prod* box must never accept traffic.
         """
+        if self.ENV == "prod" and not self.CLIENT_IP_HEADER:
+            _log.warning(
+                "CLIENT_IP_HEADER is not set: behind a proxy, all visitors share one rate limit."
+            )
         missing = [k for k in REQUIRED_IN_PROD if not getattr(self, k)]
         if not missing:
             return self

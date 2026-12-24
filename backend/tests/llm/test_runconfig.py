@@ -23,17 +23,17 @@ def test_no_headers_is_demo_mode():
 
 def test_known_provider_and_model_parses():
     cfg = from_headers(
-        {"x-llm-provider": "groq", "x-llm-model": "llama-3.3-70b-versatile", "x-llm-key": "gsk_abc"}
+        {"x-llm-provider": "groq", "x-llm-model": "openai/gpt-oss-120b", "x-llm-key": "gsk_abc"}
     )
     assert cfg.chat == Selection(
-        provider="groq", model="llama-3.3-70b-versatile", api_key="gsk_abc"
+        provider="groq", model="openai/gpt-oss-120b", api_key="gsk_abc"
     )
     assert cfg.is_byok is True
 
 
 def test_model_omitted_defaults_to_the_recommended_model():
     cfg = from_headers({"x-llm-provider": "groq", "x-llm-key": "gsk_abc"})
-    assert cfg.chat.model == "llama-3.3-70b-versatile"  # groq's ★recommended pick
+    assert cfg.chat.model == "openai/gpt-oss-120b"  # groq's ★recommended pick
 
 
 def test_unknown_provider_is_rejected():
@@ -43,7 +43,7 @@ def test_unknown_provider_is_rejected():
 
 def test_missing_key_is_rejected():
     with pytest.raises(BYOKError):
-        from_headers({"x-llm-provider": "groq", "x-llm-model": "llama-3.3-70b-versatile"})
+        from_headers({"x-llm-provider": "groq", "x-llm-model": "openai/gpt-oss-120b"})
 
 
 def test_whitespace_in_key_is_rejected():
@@ -79,7 +79,7 @@ def test_embed_provider_without_an_embedder_is_rejected():
 
 def test_embed_model_omitted_defaults_to_recommended():
     cfg = from_headers({"x-embed-provider": "openrouter", "x-embed-key": "sk-or-x"})
-    assert cfg.embed.model == "nvidia/llama-nemotron-embed-vl-1b-v2:free"
+    assert cfg.embed.model == "nvidia/nemotron-3.5-embed-1b:free"
 
 
 def test_chat_and_embed_selections_are_independent():

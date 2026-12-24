@@ -216,39 +216,40 @@ it both ways and can tell you when a framework earns its keep."*
 | Tier | Whose key | Models | Limits |
 |---|---|---|---|
 | **Demo mode** (default, zero setup) | Raj's env keys — Groq + OpenRouter **free-tier open-source models ONLY** (hard rule) | env: `DEMO_REWRITER_MODEL`, `DEMO_ANSWERER_MODEL`, `DEMO_EMBED_MODEL` | Shared **global daily budget** (`hf:demo:{yyyymmdd}:{role}` counters; env caps). Exhausted → friendly explainer, never a raw 429 |
-| **Free BYOK** | User's Groq and/or OpenRouter key (both genuinely free, no card) | Curated free open-source catalog (§4.2): Nemotron 3 Ultra/Super/Nano, GPT-OSS 120B, Llama 3.3 70B, Gemma 4, Qwen3-Next + NVIDIA free embedder | Provider's own free-tier limits (surfaced in the UI: Groq ≈30 req/min · 1K/day; OpenRouter `:free` ≈20 req/min · 50–200/day) |
+| **Free BYOK** | User's Groq and/or OpenRouter key (both genuinely free, no card) | Curated free open-source catalog (§4.2): GPT-OSS, Gemma 4, Nemotron + NVIDIA free embedder | Provider's own free-tier limits (surfaced in the UI: Groq ≈30 req/min · 1K/day; OpenRouter `:free` ≈20 req/min · 50–200/day) |
 | **Paid BYOK** | User's OpenRouter (with credit) / OpenAI / Gemini / Anthropic key | Full curated picker per provider + custom-model-id escape hatch on OpenRouter | User's own billing; no HelpFlow-side model cap |
 
 Independent of tier, every account has the **2-trial-workspaces gate** (§5.3) — BYOK does
 not bypass it (the scarcity is what routes serious users to Raj). Trial caps
 (pages/messages) are env-tunable and generous enough for a real evaluation.
 
-### 4.2 The catalog (`backend/llm/catalog.py` — ported from DocChat v3, refreshed July 2026)
+### 4.2 The catalog (`backend/llm/catalog.py` — ported from DocChat v3, refreshed December 2026)
 
 One static, typed registry serves backend AND UI: `GET /api/models` returns it verbatim;
 the Model Studio renders provider cards, accuracy meters (1–5 editorial tiers, not rotting
 benchmark numbers), speed/cost/context chips, and "how to get a key in 4 steps" straight
 from it. Adding a model here is the only change needed end-to-end.
 
-Verified against live provider pages **July 10, 2026** (free lineups rot — the `notes`
-field carries caveats):
+Groq and OpenRouter ids checked against the live lists on **2026-12-24**. Providers retire
+models at short notice, so `python -m backend.scripts.check_models` repeats that check daily:
 
 | Provider | Kind | Chat models (headliners) | Embeddings |
 |---|---|---|---|
-| **Groq** | free (no card) | `llama-3.3-70b-versatile` ★rec (1K req/day) · `openai/gpt-oss-120b` (acc 4) · `openai/gpt-oss-20b` · `qwen/qwen3-32b` · `llama-3.1-8b-instant` (14.4K req/day) | — (none; UI says so) |
-| **OpenRouter** | freemium | **`nvidia/nemotron-3-ultra-550b-a55b:free`** (acc 5, 1M ctx — open frontier reasoner, June 2026) · `nvidia/nemotron-3-super-120b-a12b:free` ★rec (acc 4, 1M ctx) · `nvidia/nemotron-3-nano-30b-a3b:free` (fast) · `openai/gpt-oss-120b:free` · `meta-llama/llama-3.3-70b-instruct:free` · `google/gemma-4-31b-it:free` · `qwen/qwen3-next-80b-a3b-instruct:free` (+ custom id escape hatch) | `nvidia/llama-nemotron-embed-vl-1b-v2:free` ★rec (768-dim Matryoshka, $0) · `qwen/qwen3-embedding-0.6b` · `openai/text-embedding-3-small` |
-| **Gemini** | freemium | `gemini-3.5-flash` ★rec (free tier) · `gemini-2.5-pro` · `gemini-2.5-flash` · `gemini-3.1-flash-lite` | `gemini-embedding-001` (768) |
-| **OpenAI** | paid | `gpt-5.5` · `gpt-5.4` · `gpt-5.4-mini` ★rec · `gpt-4.1` (1M ctx) · `gpt-4o-mini` | `text-embedding-3-small` ★rec · `text-embedding-3-large` |
-| **Anthropic** | paid | `claude-fable-5` · `claude-opus-4-8` · `claude-sonnet-5` ★rec · `claude-haiku-4-5-20251001` | — |
+| **Groq** | free (no card) | `openai/gpt-oss-120b` ★rec · `openai/gpt-oss-20b` | — (none; UI says so) |
+| **OpenRouter** | freemium | `google/gemma-4-31b-it:free` ★rec · `nvidia/nemotron-3-ultra-550b-a55b:free` · `nvidia/nemotron-3.5-super-vl:free` · `nvidia/nemotron-3.5-lightning:free` · `google/gemma-4-26b-a4b-it:free` (+ custom id escape hatch) | `nvidia/nemotron-3.5-embed-1b:free` ★rec (768 of 2048 dims, $0) · `qwen/qwen3-embedding-4b` · `openai/text-embedding-3-small` |
+| **Gemini** | freemium | `gemini-3.8-flash` ★rec · `gemini-3.5-flash-lite` | `gemini-embedding-001` (768) |
+| **OpenAI** | paid | `gpt-6-luna` ★rec · `gpt-6-sol` · `gpt-5.5` | `text-embedding-3-small` ★rec · `text-embedding-3-large` |
+| **Anthropic** | paid | `claude-sonnet-5-6` ★rec · `claude-haiku-5-5` · `claude-opus-5-6` · `claude-fable-5-2` | — |
 
 `EMBED_PROVIDERS = (openrouter, openai, gemini)` — Groq and Anthropic ship no embedder,
 and the UI explains it ("pair your Groq key with a free OpenRouter key for embeddings").
 
 ### 4.3 Demo mode — free open-source only, honest when exhausted (Raj hard rule)
 
-- Demo models (env, current picks): rewriter+answerer `groq/llama-3.3-70b-versatile`
-  (reliable citer, roomiest free tier), failover `openrouter/nvidia/nemotron-3-super-120b-a12b:free`;
-  embeddings `openrouter/nvidia/llama-nemotron-embed-vl-1b-v2:free` (Groq has no embedder —
+- Demo models (all set in `backend/utils/config.py`, env overrides): rewriter+answerer
+  `groq/openai/gpt-oss-120b`, then `DEMO_FALLBACK_MODELS` in order
+  (`openrouter/google/gemma-4-31b-it:free`, `groq/openai/gpt-oss-20b`);
+  embeddings `openrouter/nvidia/nemotron-3.5-embed-1b:free` (Groq has no embedder —
   OpenRouter's scarcer daily quota is reserved for embeds). **Never a paid or proprietary
   model on Raj's keys.**
 - **Global daily budget** in Redis: `hf:demo:{yyyymmdd}:chat` and `:embed`, env caps

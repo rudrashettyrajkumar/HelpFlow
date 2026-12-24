@@ -10,8 +10,8 @@ Agents NEVER import LangChain (or a provider SDK) directly; they call
   fail loudly with a fixable message, never silently burn demo credit.
 - **Demo** (`cfg.chat` None): the shared daily budget is checked FIRST
   (`services.demo_budget`, spec Req 6) — over cap raises `DemoBudgetExceeded`
-  before any provider is touched — then the env primary, then the pinned
-  Groq<->OpenRouter fallback (`factory.demo_chain`).
+  before any provider is touched — then the env primary, then the configured
+  fallbacks in order (`factory.demo_chain`).
 
 The chain loop replaces the old Router's deployment groups: try each in
 order, log a structured `llm_failover` event when a non-primary serves. One
@@ -121,8 +121,8 @@ def _no_deployments(cfg: RunConfig) -> LLMUnavailable:
 def _user_detail(selection: Selection, cfg: RunConfig, exc: Exception) -> str:
     if cfg.chat is None:
         return (
-            "Demo mode runs on free-tier open-source models (Llama 3.3 70B on Groq, "
-            "NVIDIA Nemotron on OpenRouter) and they're rate-limited or briefly down. "
+            "Demo mode runs on free-tier open-source models and they're rate-limited or "
+            "briefly down. "
             "Try again in a minute — or add your own API key in Model Studio for "
             "reliable, unthrottled access."
         )

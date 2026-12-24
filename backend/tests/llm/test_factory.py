@@ -10,91 +10,103 @@ calls.
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+import pytest
 
 from backend.llm import factory
 from backend.llm.factory import build_chat_model, demo_chain
+from backend.llm.gateway import ROLE_TIMEOUTS
 from backend.llm.runconfig import Selection
+from backend.utils.config import Settings
 
 
-def _settings(**over):
-    base = {
-        "DEMO_REWRITER_MODEL": "groq/llama-3.3-70b-versatile",
-        "DEMO_ANSWERER_MODEL": "groq/llama-3.3-70b-versatile",
-        "OPENROUTER_API_KEY": "or-key",
-        "GROQ_API_KEY": "groq-key",
-    }
-    base.update(over)
-    return SimpleNamespace(**base)
+def _settings(**over) -> Settings:
+    return Settings(OPENROUTER_API_KEY="or-key", GROQ_API_KEY="groq-key", **over)
 
 
-def test_demo_chain_groq_primary_openrouter_fallback(monkeypatch):
-    """Default demo config: chat on Groq, diverse fallback to OpenRouter."""
-    monkeypatch.setattr(factory, "get_settings", lambda: _settings())
-    chain = demo_chain("answer")
-    assert [(s.provider, s.model) for s in chain] == [
-        ("groq", "llama-3.3-70b-versatile"),
-        ("openrouter", "nvidia/nemotron-3-super-120b-a12b:free"),
+def _use(monkeypatch, **over):
+    monkeypatch.setattr(factory, "get_settings", lambda: _settings(**over))
+
+
+def test_demo_chain_is_the_primary_then_the_configured_fallbacks_in_order(monkeypatch):
+    _use(
+        monkeypatch,
+        DEMO_ANSWERER_MODEL="groq/primary",
+        DEMO_FALLBACK_MODELS="openrouter/vendor/second:free, groq/third",
+    )
+    assert [(s.provider, s.model, s.api_key) for s in demo_chain("answer")] == [
+        ("groq", "primary", "groq-key"),
+        ("openrouter", "vendor/second:free", "or-key"),
+        ("groq", "third", "groq-key"),
     ]
 
 
-def test_demo_chain_openrouter_primary_falls_back_to_groq(monkeypatch):
-    """If a deploy pins an OpenRouter chat model, the fallback flips to Groq."""
-    monkeypatch.setattr(
-        factory,
-        "get_settings",
-        lambda: _settings(DEMO_ANSWERER_MODEL="openrouter/nvidia/nemotron-3-super-120b-a12b:free"),
-    )
-    chain = demo_chain("answer")
-    assert [s.provider for s in chain] == ["openrouter", "groq"]
+def test_demo_chain_never_tries_the_same_model_twice(monkeypatch):
+    _use(monkeypatch, DEMO_ANSWERER_MODEL="groq/a", DEMO_FALLBACK_MODELS="groq/a,groq/b")
+    assert [s.model for s in demo_chain("answer")] == ["a", "b"]
 
 
 def test_demo_chain_drops_provider_with_no_key(monkeypatch):
     """A missing fallback key drops that deployment rather than crashing."""
-    monkeypatch.setattr(factory, "get_settings", lambda: _settings(OPENROUTER_API_KEY=None))
-    chain = demo_chain("answer")
-    assert [s.provider for s in chain] == ["groq"]
+    monkeypatch.setattr(
+        factory, "get_settings", lambda: Settings(OPENROUTER_API_KEY=None, GROQ_API_KEY="k")
+    )
+    assert {s.provider for s in demo_chain("answer")} == {"groq"}
+
+
+@pytest.mark.parametrize("role", sorted(ROLE_TIMEOUTS))
+def test_every_gateway_role_has_a_demo_chain_across_two_providers(monkeypatch, role):
+    """Regression: `gap_cluster` had a timeout but no model, so the Gap Report
+    batch job always failed. Two providers, so one outage is survivable."""
+    _use(monkeypatch)
+    assert {s.provider for s in demo_chain(role)} == {"groq", "openrouter"}
 
 
 def test_rewrite_role_uses_its_own_env_field(monkeypatch):
-    monkeypatch.setattr(
-        factory,
-        "get_settings",
-        lambda: _settings(DEMO_REWRITER_MODEL="openrouter/nvidia/nemotron-3-nano-30b-a3b:free"),
-    )
+    _use(monkeypatch, DEMO_REWRITER_MODEL="openrouter/nvidia/nemotron-3.5-lightning:free")
     chain = demo_chain("rewrite")
     assert chain[0].provider == "openrouter"
-    assert chain[0].model == "nvidia/nemotron-3-nano-30b-a3b:free"
+    assert chain[0].model == "nvidia/nemotron-3.5-lightning:free"
 
 
 # --------------------------------------------------------------------------- reasoning-off
 
 
 def test_openrouter_binds_reasoning_disabled():
-    sel = Selection(provider="openrouter", model="nvidia/nemotron-3-nano-30b-a3b:free", api_key="k")
+    sel = Selection(provider="openrouter", model="nvidia/nemotron-3.5-lightning:free", api_key="k")
     model = build_chat_model(sel, timeout=5.0)
     assert getattr(model, "kwargs", None) == {"reasoning": {"enabled": False}}
 
 
+def test_groq_gpt_oss_uses_low_reasoning_effort():
+    sel = Selection(provider="groq", model="openai/gpt-oss-120b", api_key="k")
+    assert build_chat_model(sel, timeout=5.0)._default_params["reasoning_effort"] == "low"
+
+
+def test_other_groq_models_do_not_get_reasoning_effort():
+    """Groq rejects the parameter on models that do not support it."""
+    sel = Selection(provider="groq", model="some/other-model", api_key="k")
+    assert "reasoning_effort" not in build_chat_model(sel, timeout=5.0)._default_params
+
+
 def test_groq_does_not_bind_reasoning():
-    sel = Selection(provider="groq", model="llama-3.3-70b-versatile", api_key="k")
+    sel = Selection(provider="groq", model="openai/gpt-oss-120b", api_key="k")
     model = build_chat_model(sel, timeout=5.0)
     assert not hasattr(model, "kwargs")
 
 
 def test_openai_does_not_bind_reasoning():
-    sel = Selection(provider="openai", model="gpt-4o-mini", api_key="k")
+    sel = Selection(provider="openai", model="gpt-6-luna", api_key="k")
     model = build_chat_model(sel, timeout=5.0)
     assert not hasattr(model, "kwargs")
 
 
 def test_anthropic_does_not_bind_reasoning():
-    sel = Selection(provider="anthropic", model="claude-haiku-4-5-20251001", api_key="k")
+    sel = Selection(provider="anthropic", model="claude-haiku-5-5", api_key="k")
     model = build_chat_model(sel, timeout=5.0)
     assert not hasattr(model, "kwargs")
 
 
 def test_gemini_does_not_bind_reasoning():
-    sel = Selection(provider="gemini", model="gemini-3.1-flash-lite", api_key="k")
+    sel = Selection(provider="gemini", model="gemini-3.5-flash-lite", api_key="k")
     model = build_chat_model(sel, timeout=5.0)
     assert not hasattr(model, "kwargs")

@@ -56,9 +56,10 @@ that's the point, it catches a forgotten var at boot instead of at first request
 already have):
 
 ```
-DEMO_REWRITER_MODEL=groq/llama-3.3-70b-versatile
-DEMO_ANSWERER_MODEL=groq/llama-3.3-70b-versatile
-DEMO_EMBED_MODEL=openrouter/nvidia/llama-nemotron-embed-vl-1b-v2:free
+DEMO_REWRITER_MODEL=groq/openai/gpt-oss-120b
+DEMO_ANSWERER_MODEL=groq/openai/gpt-oss-120b
+DEMO_FALLBACK_MODELS=openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-20b
+DEMO_EMBED_MODEL=openrouter/nvidia/nemotron-3.5-embed-1b:free
 DEMO_CHAT_DAILY=150
 DEMO_EMBED_DAILY=100
 JWT_SECRET=<openssl rand -hex 32>
@@ -72,6 +73,11 @@ PREMIUM_CONTACT_DAILY_PER_IP=3
 MAX_TRIAL_PAGES=25
 TRIAL_MESSAGES_DAILY=40
 ```
+
+Changing `DEMO_EMBED_MODEL` changes the vector space. Existing workspaces are pinned to the
+old one: delete their sources and crawl again (the seeded demo tenant too).
+
+Set `CLIENT_IP_HEADER=X-Real-IP` on Railway. Without it, every visitor shares one rate limit.
 
 Plus the pre-existing `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `QDRANT_URL`,
 `QDRANT_API_KEY`, `SUPABASE_DB_URL`, `SUPABASE_URL`,
