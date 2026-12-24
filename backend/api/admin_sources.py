@@ -27,6 +27,7 @@ from backend.ingestion.ingest_service import (
     run_ingestion,
     run_refresh,
 )
+from backend.ingestion.safe_fetch import is_blocked_url
 from backend.llm.runconfig import BYOKError, RunConfig, from_headers
 from backend.middleware.rate_limit import check_and_increment_tenant_crawl
 from backend.middleware.tenant_auth import require_admin_tenant
@@ -100,6 +101,16 @@ def _validate_create(body: CreateSourceRequest) -> None:
             )
 
 
+async def _reject_private_target(url: str) -> None:
+    if await is_blocked_url(url):
+        raise IngestValidationError(
+            "blocked_url",
+            "That address can't be crawled. Use a public website on the standard "
+            "http or https port.",
+            status_code=400,
+        )
+
+
 async def _stream_ingestion(
     *,
     tenant_id: str,
@@ -137,6 +148,7 @@ async def create_source(
     cfg = _parse_cfg(request)
     try:
         _validate_create(body)
+        await _reject_private_target(body.sitemap_url or body.url or "")
         await check_and_increment_tenant_crawl(tenant_id)
         await _check_embed_pin(tenant_id, cfg)
     except IngestValidationError as exc:
