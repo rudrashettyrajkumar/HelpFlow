@@ -276,6 +276,13 @@ _LIVENESS_URLS: dict[str, str] = {
 }
 
 
+def warm_up() -> None:
+    """Load the LLM client libraries (seconds of CPU time). Blocking, no network."""
+    factory.build_chat_model(
+        Selection(provider="groq", model="warm-up", api_key="unused"), timeout=1.0
+    )
+
+
 async def liveness() -> bool:
     """Cheap gateway reachability probe for `/health` (spec E4 Req 9: "keys off
     the demo chain"). A free, no-token models-list GET against whichever

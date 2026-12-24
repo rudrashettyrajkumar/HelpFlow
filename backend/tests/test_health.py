@@ -47,3 +47,15 @@ def test_all_deps_down_is_503(client, monkeypatch):
     body = resp.json()
     assert body["status"] == "degraded"
     assert all(body[dep] == "down" for dep in ("qdrant", "supabase", "redis", "llm"))
+
+
+def test_livez_answers_without_touching_a_dependency(client, monkeypatch):
+    from backend.api import health
+
+    async def unexpected():
+        raise AssertionError("/livez must not call a dependency")
+
+    for name in [n for n in vars(health) if n.startswith("_check_")]:
+        monkeypatch.setattr(health, name, unexpected)
+    resp = client.get("/livez")
+    assert (resp.status_code, resp.json()) == (200, {"status": "ok"})
