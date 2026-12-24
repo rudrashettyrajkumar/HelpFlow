@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from jose import JWTError
+from jwt import PyJWTError
 
 from backend.utils.security import decode_jwt, hash_password, issue_jwt, verify_password
 
@@ -40,13 +40,13 @@ def test_issue_and_decode_roundtrip():
 
 def test_decode_rejects_expired_token():
     token = issue_jwt(user_id="user-1", now=datetime.now(UTC) - timedelta(days=30))
-    with pytest.raises(JWTError):
+    with pytest.raises(PyJWTError):
         decode_jwt(token)
 
 
 def test_decode_rejects_bad_signature():
     token = issue_jwt(user_id="user-1")
-    with pytest.raises(JWTError):
+    with pytest.raises(PyJWTError):
         decode_jwt(token + "tampered")
 
 

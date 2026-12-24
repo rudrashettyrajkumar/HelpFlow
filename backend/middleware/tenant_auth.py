@@ -18,7 +18,7 @@ from __future__ import annotations
 import secrets
 
 from fastapi import Header, HTTPException, status
-from jose import JWTError
+from jwt import PyJWTError
 
 from backend.services import trials
 from backend.utils.config import get_settings
@@ -98,7 +98,7 @@ async def require_admin_tenant(
             )
         try:
             user_id = decode_jwt(supplied).get("sub")
-        except JWTError:
+        except PyJWTError:
             user_id = None
         if not user_id:
             raise HTTPException(

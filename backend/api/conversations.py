@@ -19,7 +19,7 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
-from jose import JWTError
+from jwt import PyJWTError
 from pydantic import BaseModel, Field
 
 from backend.channels import conversation_store
@@ -40,7 +40,7 @@ async def _optional_user_id(authorization: str | None = Header(default=None)) ->
         return None
     try:
         return decode_jwt(authorization[7:].strip()).get("sub")
-    except JWTError:
+    except PyJWTError:
         return None
 
 

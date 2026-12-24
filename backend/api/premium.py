@@ -20,7 +20,7 @@ from typing import Literal
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, Header
 from fastapi.responses import JSONResponse
-from jose import JWTError
+from jwt import PyJWTError
 from pydantic import BaseModel, Field
 
 from backend.channels.conversation_store import insert_event
@@ -49,7 +49,7 @@ async def _optional_user_id(authorization: str | None = Header(default=None)) ->
         return None
     try:
         return decode_jwt(authorization[7:].strip()).get("sub")
-    except JWTError:
+    except PyJWTError:
         return None
 
 

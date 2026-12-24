@@ -231,7 +231,7 @@ benchmark numbers), speed/cost/context chips, and "how to get a key in 4 steps" 
 from it. Adding a model here is the only change needed end-to-end.
 
 Groq and OpenRouter ids checked against the live lists on **2026-12-24**. Providers retire
-models at short notice, so `python -m backend.scripts.check_models` repeats that check daily:
+models at short notice, so `python -m backend.scripts.check_models` repeats that check, weekly in CI:
 
 | Provider | Kind | Chat models (headliners) | Embeddings |
 |---|---|---|---|

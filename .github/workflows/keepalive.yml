@@ -35,7 +35,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install backend deps
-        run: pip install -r requirements.txt
+        run: pip install --require-hashes -r requirements.lock
 
       - name: Qdrant + Supabase keepalive and orphan cleanup
         env:
