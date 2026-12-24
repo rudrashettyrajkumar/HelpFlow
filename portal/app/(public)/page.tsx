@@ -6,9 +6,9 @@ import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { TierCard } from '@/components/TierCard'
 import { WidgetEmbed } from '@/components/WidgetEmbed'
-import { DEMO_TENANT_WIDGET_KEY, RAJ } from '@/lib/config'
+import { DEMO_TENANT_WIDGET_KEY, RAJ, WIDGET_URL } from '@/lib/config'
 
-const TECH_CHIPS = ['LangChain', 'LangGraph', 'FastAPI', 'n8n', 'Qdrant', 'Supabase']
+const TECH_CHIPS = ['LangChain', 'LangGraph', 'FastAPI', 'n8n', 'Qdrant', 'Postgres']
 
 export default function LandingPage() {
   return (
@@ -74,11 +74,30 @@ export default function LandingPage() {
           <div className="relative">
             <div className="glass-strong rounded-3xl p-4 sm:p-6">
               <p className="mb-3 text-xs font-bold uppercase tracking-wide text-foreground-muted">
-                Live demo — Acme Co
+                Live demo — Acme Co, an invented furniture shop
               </p>
-              <div className="flex h-[420px] items-center justify-center rounded-2xl border border-dashed border-border text-center text-sm text-foreground-muted">
+              <div className="flex h-[420px] items-center justify-center rounded-2xl border border-dashed border-border px-6 text-center text-sm text-foreground-muted">
                 {DEMO_TENANT_WIDGET_KEY ? (
-                  <span>Chat bubble is bottom-right of this page →</span>
+                  <div className="space-y-4">
+                    <p>Open the chat bubble at the bottom right and ask:</p>
+                    <ul className="space-y-2 font-semibold text-foreground">
+                      <li>“How long does delivery take?”</li>
+                      <li>“Is the desk frame covered by the warranty?”</li>
+                      <li>“I want a refund.” (hands over to a person)</li>
+                    </ul>
+                    <p>
+                      Answers cite the shop&apos;s{' '}
+                      <a
+                        href={`${WIDGET_URL}/demo-shop/`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-brand hover:underline"
+                      >
+                        help pages
+                      </a>
+                      . In this public demo, nobody is on duty to take a handed-over chat.
+                    </p>
+                  </div>
                 ) : (
                   <span className="px-6">
                     Demo tenant not configured yet — set

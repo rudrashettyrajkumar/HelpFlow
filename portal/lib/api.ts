@@ -1,6 +1,6 @@
-import { API_URL } from './config'
 import { getToken, handleUnauthorized } from './auth-token'
 import { byokHeaders } from './llmConfig'
+import { apiFetch } from './server'
 import { ApiError } from './types'
 import type {
   Analytics,
@@ -52,7 +52,7 @@ async function parse<T>(res: Response): Promise<T> {
 // --- auth (backend/api/auth.py) ---
 
 export function register(email: string, password: string): Promise<AuthResponse> {
-  return fetch(`${API_URL}/api/auth/register`, {
+  return apiFetch('/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
@@ -60,7 +60,7 @@ export function register(email: string, password: string): Promise<AuthResponse>
 }
 
 export function login(email: string, password: string): Promise<AuthResponse> {
-  return fetch(`${API_URL}/api/auth/login`, {
+  return apiFetch('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
@@ -68,7 +68,7 @@ export function login(email: string, password: string): Promise<AuthResponse> {
 }
 
 export function fetchMe(): Promise<MeResponse> {
-  return fetch(`${API_URL}/api/auth/me`, { headers: authHeaders() }).then((r) =>
+  return apiFetch('/api/auth/me', { headers: authHeaders() }).then((r) =>
     parse<MeResponse>(r),
   )
 }
@@ -76,7 +76,7 @@ export function fetchMe(): Promise<MeResponse> {
 // --- workspaces (backend/api/workspaces.py) ---
 
 export function listWorkspaces(): Promise<Workspace[]> {
-  return fetch(`${API_URL}/api/workspaces`, { headers: authHeaders() }).then((r) =>
+  return apiFetch('/api/workspaces', { headers: authHeaders() }).then((r) =>
     parse<Workspace[]>(r),
   )
 }
@@ -85,7 +85,7 @@ export function createWorkspace(
   name: string,
   websiteUrl: string,
 ): Promise<CreateWorkspaceResponse> {
-  return fetch(`${API_URL}/api/workspaces`, {
+  return apiFetch('/api/workspaces', {
     method: 'POST',
     headers: { ...authHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, website_url: websiteUrl }),
@@ -93,7 +93,7 @@ export function createWorkspace(
 }
 
 export function deleteWorkspace(tenantId: string): Promise<void> {
-  return fetch(`${API_URL}/api/workspaces/${tenantId}`, {
+  return apiFetch(`/api/workspaces/${tenantId}`, {
     method: 'DELETE',
     headers: authHeaders(),
   }).then((r) => parse(r))
@@ -102,11 +102,11 @@ export function deleteWorkspace(tenantId: string): Promise<void> {
 // --- BYOK catalog + demo budget (backend/api/models.py) ---
 
 export function fetchModelCatalog(): Promise<ModelsCatalog> {
-  return fetch(`${API_URL}/api/models`).then((r) => parse<ModelsCatalog>(r))
+  return apiFetch('/api/models').then((r) => parse<ModelsCatalog>(r))
 }
 
 export function fetchDemoBudget(): Promise<DemoBudget> {
-  return fetch(`${API_URL}/api/demo-budget`).then((r) => parse<DemoBudget>(r))
+  return apiFetch('/api/demo-budget').then((r) => parse<DemoBudget>(r))
 }
 
 export function validateProviderKey(body: {
@@ -115,7 +115,7 @@ export function validateProviderKey(body: {
   key: string
   kind: 'chat' | 'embed'
 }): Promise<ValidateResult> {
-  return fetch(`${API_URL}/api/models/validate`, {
+  return apiFetch('/api/models/validate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -131,7 +131,7 @@ export function premiumContact(body: {
   message: string
   source: 'gate' | 'landing'
 }): Promise<{ id: string; status: string }> {
-  return fetch(`${API_URL}/api/premium-contact`, {
+  return apiFetch('/api/premium-contact', {
     method: 'POST',
     headers: { ...authHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -182,7 +182,7 @@ export async function* crawlSite(
   url: string,
   maxPages?: number,
 ): AsyncGenerator<CrawlProgressEvent> {
-  const res = await fetch(`${API_URL}/admin/sources`, {
+  const res = await apiFetch('/admin/sources', {
     method: 'POST',
     headers: {
       ...authHeaders(),
@@ -199,20 +199,20 @@ export async function* crawlSite(
 }
 
 export function fetchSources(tenantId: string): Promise<Source[]> {
-  return fetch(`${API_URL}/admin/sources`, { headers: tenantHeaders(tenantId) }).then((r) =>
+  return apiFetch('/admin/sources', { headers: tenantHeaders(tenantId) }).then((r) =>
     parse<Source[]>(r),
   )
 }
 
 export function refreshSource(tenantId: string, sourceId: string): Promise<{ deleted?: boolean }> {
-  return fetch(`${API_URL}/admin/sources/${sourceId}/refresh`, {
+  return apiFetch(`/admin/sources/${sourceId}/refresh`, {
     method: 'POST',
     headers: tenantHeaders(tenantId),
   }).then((r) => parse(r))
 }
 
 export function deleteSource(tenantId: string, sourceId: string): Promise<void> {
-  return fetch(`${API_URL}/admin/sources/${sourceId}`, {
+  return apiFetch(`/admin/sources/${sourceId}`, {
     method: 'DELETE',
     headers: tenantHeaders(tenantId),
   }).then((r) => parse(r))
@@ -221,13 +221,13 @@ export function deleteSource(tenantId: string, sourceId: string): Promise<void> 
 // --- Console reads, direct to FastAPI (backend/api/conversations.py) ---
 
 export function fetchConversations(tenantId: string): Promise<ConversationSummary[]> {
-  return fetch(`${API_URL}/conversations`, { headers: tenantHeaders(tenantId) }).then((r) =>
+  return apiFetch('/conversations', { headers: tenantHeaders(tenantId) }).then((r) =>
     parse<ConversationSummary[]>(r),
   )
 }
 
 export function fetchAnalytics(tenantId: string): Promise<Analytics> {
-  return fetch(`${API_URL}/admin/analytics`, { headers: tenantHeaders(tenantId) }).then((r) =>
+  return apiFetch('/admin/analytics', { headers: tenantHeaders(tenantId) }).then((r) =>
     parse<Analytics>(r),
   )
 }
@@ -236,7 +236,7 @@ export function fetchConversationMessages(
   tenantId: string,
   conversationId: string,
 ): Promise<ConversationMessage[]> {
-  return fetch(`${API_URL}/conversations/${conversationId}/messages`, {
+  return apiFetch(`/conversations/${conversationId}/messages`, {
     headers: tenantHeaders(tenantId),
   }).then((r) => parse<ConversationMessage[]>(r))
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { ServerNotice } from '@/components/ServerNotice'
 import { AuthProvider } from '@/lib/auth-context'
 import { THEME_ANTI_FLASH_SCRIPT, ThemeProvider } from '@/lib/theme'
 import './globals.css'
@@ -24,7 +25,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            {children}
+            <ServerNotice />
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

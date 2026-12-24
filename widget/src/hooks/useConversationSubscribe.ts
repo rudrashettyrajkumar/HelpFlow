@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { serverReady } from '../api/server'
 import type { ConversationStatus } from '../api/types'
 
 const API_URL = import.meta.env.VITE_API_URL as string
@@ -26,11 +27,9 @@ export function useConversationSubscribe(conversationId: string | null) {
     setReplies([])
     setStatus(null)
 
-    const source = new EventSource(
-      `${API_URL}/chat/subscribe?conversation_id=${encodeURIComponent(conversationId)}`,
-    )
-
-    source.addEventListener('message', (evt) => {
+    let source: EventSource | null = null
+    let cancelled = false
+    const onMessage = (evt: Event) => {
       const data = JSON.parse((evt as MessageEvent).data) as {
         role: string
         body: string
@@ -39,14 +38,26 @@ export function useConversationSubscribe(conversationId: string | null) {
       if (seenRef.current.has(data.created_at)) return
       seenRef.current.add(data.created_at)
       setReplies((prev) => [...prev, { createdAt: data.created_at, body: data.body }])
-    })
-
-    source.addEventListener('status', (evt) => {
+    }
+    const onStatus = (evt: Event) => {
       const data = JSON.parse((evt as MessageEvent).data) as { status: ConversationStatus }
       setStatus(data.status)
+    }
+
+    // An EventSource opened against a sleeping server gives up for good.
+    void serverReady().then((ready) => {
+      if (!ready || cancelled) return
+      source = new EventSource(
+        `${API_URL}/chat/subscribe?conversation_id=${encodeURIComponent(conversationId)}`,
+      )
+      source.addEventListener('message', onMessage)
+      source.addEventListener('status', onStatus)
     })
 
-    return () => source.close()
+    return () => {
+      cancelled = true
+      source?.close()
+    }
   }, [conversationId])
 
   return { replies, status }
