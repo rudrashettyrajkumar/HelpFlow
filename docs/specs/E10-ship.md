@@ -49,7 +49,7 @@ CASE-STUDY.md · LOOM-SCRIPT.md · docs/runbook.md
    lies to their customers. Lead with the live portal link + a GIF of escalation → human
    takeover. Sell grounded-or-handoff and the ethics section (§5.6). **v2 additions:**
    the "try it free in 2 minutes" funnel, Model Studio screenshot, the BYOK trust story
-   ("your key never leaves your browser"), the honest demo-mode/free-tier explainer, and
+   ("your key is saved only in your browser, sent with each request, never stored on the server"), the honest demo-mode/free-tier explainer, and
    the reuse story ("RAG engine = Project #1, orchestration = Project #2, BYOK layer =
    Project #1 v3 — composed into a product"). Real measured numbers only: TTFT, crawl
    seconds, deflection %, cold-visitor-to-chat time (E8's timing), demo-mode daily cost

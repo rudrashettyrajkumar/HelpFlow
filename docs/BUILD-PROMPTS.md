@@ -161,7 +161,7 @@ seeded demo tenant + honest three-tier explainer + built-by-Raj footer; (2) the
 onboarding wizard — name+URL → live crawl SSE → skippable Model Studio step (Demo
 preselected, remaining shared budget shown) → live widget preview + embed snippet; time
 the cold-visitor-to-chatting run, it's a README number; (3) Model Studio with the live
-key test (validate endpoint) and "your key never leaves this browser" copy; (4) the
+key test (validate endpoint) and "your key is saved only in this browser, sent with each request, never stored on the server" copy; (4) the
 premium gate — warm, personal, LinkedIn/WhatsApp/email + lead form; design it like the
 conversion surface it is.
 
@@ -219,7 +219,7 @@ it.
 
 Sales artifacts sell BOTH stories to a non-technical Upwork client who fears a lying
 bot: (1) grounded-or-handoff with the escalation→takeover GIF; (2) "try it yourself
-right now" — the 2-minute wizard, Model Studio, your-key-never-leaves-your-browser, the
+right now" — the 2-minute wizard, Model Studio, "your key is saved only in your browser, sent with each request, never stored on the server", the
 honest free-tier demo mode. Real measured numbers only. The case study tells the triple
 reuse story: RAG engine = Project #1, orchestration = Project #2, BYOK layer = Project
 #1 v3 — composed into a product that generates its own leads (WF-P). Give me exact GIF

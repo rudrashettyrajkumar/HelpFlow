@@ -20,7 +20,8 @@ All four fields are required.
 
 - **route** — `direct` for a greeting, thanks, small talk, or a purely meta question about
   the conversation itself ("what did you just say?") — answered from history, no document
-  lookup. `retrieve` for a real question about the business, its products, or policies.
+  lookup. `retrieve` for every other question, also one that seems to have nothing to do with
+  the business: the search finds out whether the business's pages cover it.
   `handoff` when the customer explicitly asks to speak to a person, OR the message is about
   a refund, a complaint, or cancelling something — these always need a human, never a guess.
 - **queries** — for `route: "retrieve"`, 1 to 3 STANDALONE ENGLISH search queries capturing
@@ -39,6 +40,13 @@ HISTORY: (no prior turns)
 MESSAGE: "hey, do you ship to Canada?"
 ```json
 {"route": "retrieve", "queries": ["shipping to Canada"], "handoff_reason": null, "intent": "question"}
+```
+
+BUSINESS: Acme Co
+HISTORY: (no prior turns)
+MESSAGE: "Tennis rules?"
+```json
+{"route": "retrieve", "queries": ["tennis rules"], "handoff_reason": null, "intent": "question"}
 ```
 
 BUSINESS: Acme Co
