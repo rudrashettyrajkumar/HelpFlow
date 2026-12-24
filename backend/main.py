@@ -56,14 +56,15 @@ async def _lifespan(_app: FastAPI):
     except Exception as exc:  # noqa: BLE001 — falls back to a hardcoded deflection
         _log.warning("prompt preload failed", extra={"reason": repr(exc)})
     # Before the first request, not during it: with the 0.1 CPU of a free plan these
-    # imports take most of a minute, and the website shows that the server is waking.
+    # imports take about a minute, and the website shows that the server is waking.
     try:
         await asyncio.to_thread(support_graph.build_graph)
         await asyncio.to_thread(gateway.warm_up)
     except Exception as exc:  # noqa: BLE001 — warm-up is an optimization, not a gate
         _log.warning("llm warm-up failed; will load on first use", extra={"reason": repr(exc)})
-    # In the background: a slow model download must not delay the health check.
+    # Bounded: outside the image this may download the model, which must not stop the start.
     reranker_warm_up = asyncio.create_task(reranker.warm_up())
+    await asyncio.wait({reranker_warm_up}, timeout=60)
     yield
     reranker_warm_up.cancel()
     # Best-effort clean shutdown of the DB pool on redeploy.

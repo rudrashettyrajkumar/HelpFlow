@@ -1,11 +1,11 @@
 /** Free hosting puts the server to sleep when nobody uses it, and starting again
- * takes about a minute. Every API call goes through `apiFetch`, which waits for the
+ * takes one to two minutes. Every API call goes through `apiFetch`, which waits for the
  * server first, so a cold start shows `ServerNotice` instead of an error. */
 import { API_URL } from './config'
 import { ApiError } from './types'
 
 const SLOW_MS = 2_500 // no answer by now: the server was asleep
-const WAKE_LIMIT_MS = 180_000
+const WAKE_LIMIT_MS = 240_000
 const RETRY_MS = 3_000
 const FRESH_MS = 10 * 60_000 // below the 15 idle minutes after which it sleeps
 

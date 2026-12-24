@@ -15,6 +15,8 @@ ENV RERANK_CACHE_DIR=/opt/models
 RUN python -c "from flashrank import Ranker; Ranker(cache_dir='/opt/models')"
 
 COPY backend ./backend
+# The app user cannot write bytecode, so without this every cold start compiles it again.
+RUN python -m compileall -q backend
 
 # Run as a non-root user.
 RUN useradd --create-home --uid 1000 appuser
