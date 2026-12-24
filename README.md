@@ -10,15 +10,8 @@ conversation from an agent inbox, in the same chat window the customer is alread
 An owner dashboard shows the deflection rate and a "gap report" of the questions your
 docs don't answer yet.
 
-**Try it right now, free, in about 2 minutes** — no credit card, and if you don't even
-want to get your own API key, it runs on a shared free-tier demo mode out of the box.
-
-🔗 **Live portal:** `<PORTAL_URL>` · **Live widget demo:** `<WIDGET_DEMO_URL>`
-
-![Escalation to human takeover](docs/assets/takeover.gif)
-*A customer asks something the AI shouldn't guess at → Slack ping → an agent claims
-it → the reply lands live in the same widget window. Capture steps in
-`docs/runbook.md` §12.*
+It runs on free-tier accounts. Without your own API key, it uses a shared demo mode with
+a daily budget. [`SETUP.md`](SETUP.md) takes you from clone to a working chat.
 
 ---
 
@@ -38,13 +31,13 @@ is never stored on my server (see [BYOK trust](#byok-trust-your-key-is-never-sto
 
 | Tier | Whose key / cost | Models | Who it's for |
 |---|---|---|---|
-| **Demo mode** (default) | Mine — shared free-tier Groq + OpenRouter keys, ₹0 | Free open-source only (Llama 3.3 70B, Nemotron) | "Just let me try it" |
-| **Free BYOK** | Yours — a free Groq/OpenRouter key, no card | Curated open-source catalog (Nemotron 3, GPT-OSS, Gemma 4, Qwen3) | Want your own quota, still ₹0 |
-| **Paid BYOK** | Yours — OpenRouter/OpenAI/Gemini/Anthropic | Full picker, incl. Claude/GPT-5 | Production-grade answers on your own billing |
+| **Demo mode** (default) | Mine — shared free-tier Groq + OpenRouter keys, ₹0 | Free open-source only (GPT-OSS, Gemma 4) | "Just let me try it" |
+| **Free BYOK** | Yours — a free Groq/OpenRouter key, no card | Curated open-source catalog (GPT-OSS, Gemma 4, Nemotron) | Want your own quota, still ₹0 |
+| **Paid BYOK** | Yours — OpenRouter/OpenAI/Gemini/Anthropic | Full picker, incl. Claude and GPT | Production-grade answers on your own billing |
 
 Every account gets **2 trial workspaces**, no strings, enforced server-side. Want a
 third, or a managed deployment for your business → the app asks you to talk to me
-(LinkedIn / WhatsApp / email — the same "premium gate" that generates my leads, see
+(LinkedIn / WhatsApp / email — the "premium gate", see
 [CASE-STUDY.md](CASE-STUDY.md)).
 
 ## Architecture at a glance
@@ -96,7 +89,7 @@ Two backends, one thin webhook boundary (`docs/ARCHITECTURE.md` §2):
   WhatsApp. Anything "when X, notify/route" — n8n never makes an LLM call.
 
 Stores: **Qdrant** (vectors, tenant-filtered at one choke point) · **Supabase Postgres**
-(conversations, the guarded stage machine, RLS-masked views the console reads directly)
+(conversations, the guarded stage machine, masked views the console reads through the API)
 · **Upstash Redis** (`hf:` rate limits, demo-budget counters). Models: **LangChain +
 LangGraph** — provider construction lives in exactly one file
 (`backend/llm/factory.py`), every agent calls through one gateway
@@ -143,39 +136,16 @@ matters is what happens to it there:
   embedded widget use the owner's key safely. That is deliberately out of scope here:
   not storing keys at all is simpler to trust in a public demo.
 
-## Real, measured numbers
-
-Filled in from the live production traces in `docs/runbook.md` §11 — not
-estimates. *(Placeholders below are replaced the first time the full loop is run
-against the deployed URLs; nothing here ships invented.)*
-
-| Metric | Value | How it was measured |
-|---|---|---|
-| Time to first token (TTFT), demo mode | `<TBD>` ms | `curl -N` timing on `/chat/stream`, runbook §1.2 |
-| Crawl time, 25-page trial site | `<TBD>` s | Wizard SSE progress, wall-clock |
-| Cold-visitor → chatting on their own site | `<TBD>` min | Timed incognito walkthrough, E8 acceptance |
-| Deflection rate, seeded demo tenant | `<TBD>` % | `v_funnel` view after a real conversation batch |
-| Demo-mode daily cost | ₹0 | Free-tier keys only, budget-capped — by construction, not measurement |
-
-## Screenshots
-
-- [ ] Model Studio — provider cards + live key test (`docs/assets/model-studio.png`)
-- [ ] Gap Report — theme frequency + example questions (`docs/assets/gap-report.png`)
-- [ ] Console inbox — claimed conversation, live reply (`docs/assets/inbox.png`)
-- [ ] Escalation → takeover GIF (top of this README, `docs/assets/takeover.gif`)
-
-*(Capture checklist: `docs/runbook.md` §12. Drop files in `docs/assets/` and swap these
-checkboxes for `![]()` embeds.)*
-
 ## Honest limitations
 
-- **BYOK doesn't cover embedded/WhatsApp traffic** — see [BYOK trust](#byok-trust-your-key-never-touches-my-server)
+- **BYOK doesn't cover embedded/WhatsApp traffic** — see [BYOK trust](#byok-trust-your-key-is-never-stored)
   above (§4.4). A real vault is the fix; deliberately not built here.
 - **One global business-hours window**, not per-tenant — every tenant shares
   `$env.BUSINESS_HOURS`/`$env.BUSINESS_TZ`. Fine for a single-operator demo; a real
   multi-tenant SaaS would move this into the schema.
 - **The demo-mode model lineup is Raj's editorial pick**, refreshed periodically by
-  hand (`backend/llm/catalog.py`) — not a live-scraped, always-current leaderboard.
+  hand (`backend/llm/catalog.py`). `python -m backend.scripts.check_models` reports
+  models that providers have retired; CI runs it weekly.
 - **No re-crawl-with-a-different-embedding-model UI yet.** The backend returns a clean
   409 (`embed_mismatch`) if you try, but the "start over" flow the error message
   describes doesn't have a screen — you'd re-create the workspace today.
@@ -188,11 +158,11 @@ Quick reference — commands only, assumes accounts already exist:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install --require-hashes -r requirements-dev.lock
 cp .env.example .env          # fill in the blanks — see the comment on every var
 
 uvicorn backend.main:app --reload      # → http://localhost:8000/health
-pytest                                 # unit tests (external services mocked)
+pytest                                 # vector search runs on a real in-memory Qdrant; other services are mocked
 ruff check .
 
 python -m backend.scripts.create_collection            # idempotent Qdrant setup
@@ -219,7 +189,7 @@ sql/        001-007 migrations · assert_*.sql
 scripts/    apply-sql.sh · export-workflows.mjs · check-sync.mjs
 workflows/  wf-handoff · wf-premium-lead · wf-ops (n8n exports)
 snippets/   n8n Code-node JS — source of truth, checked against workflows/ by check-sync.mjs
-widget/     embeddable chat bubble (React + Vite)         portal/  Next.js 14 — landing,
+widget/     embeddable chat bubble (React + Vite)         portal/  Next.js 16 — landing,
                                                                      wizard, Model Studio, console
 docs/       ARCHITECTURE.md · BUILD-PROMPTS.md · specs/ · runbook.md · CASE-STUDY.md · LOOM-SCRIPT.md
 ```
@@ -229,9 +199,9 @@ docs/       ARCHITECTURE.md · BUILD-PROMPTS.md · specs/ · runbook.md · CASE-
 HelpFlow is deliberately built from pieces of the other two projects in this portfolio,
 not from scratch — see [CASE-STUDY.md](CASE-STUDY.md) for the full story of how a RAG
 engine, an orchestration pattern, and a BYOK layer, each proven once, composed into a
-product that now generates its own leads.
+product with a built-in lead form.
 
 ---
 
 Built by Raj — freelance AI/automation engineer specializing in production RAG systems
-and AI agents. LinkedIn / WhatsApp / email links live on the portal's premium gate.
+and AI agents. LinkedIn / WhatsApp / email links are on the portal's premium gate.

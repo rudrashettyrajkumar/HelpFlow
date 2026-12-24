@@ -51,7 +51,7 @@ cd /mnt/d/PortfolioProjects/HelpFlow
 # a Windows-mounted drive via WSL is pathologically slow (CLAUDE.md).
 python3 -m venv /home/raj/.venvs/helpflow
 source /home/raj/.venvs/helpflow/bin/activate
-pip install -r requirements.txt
+pip install --require-hashes -r requirements-dev.lock
 
 cp .env.example .env
 ```

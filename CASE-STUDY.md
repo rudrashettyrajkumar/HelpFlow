@@ -31,19 +31,16 @@ HelpFlow is built around that moment, not around it.
 
 ### The trust demo (escalation → human takeover)
 
-![Escalation to human takeover](docs/assets/takeover.gif)
-
-That GIF is the whole pitch in fifteen seconds: a customer asks something sensitive,
-the AI declines to guess, a Slack alert lands, a human claims the conversation from an
-inbox, and the reply appears live in the same widget the customer never left. Capture
-checklist: `docs/runbook.md` §12.
+A customer asks something sensitive, the AI declines to guess, a Slack alert lands, a
+human claims the conversation from an inbox, and the reply appears live in the same
+widget the customer never left.
 
 ## Try it yourself, right now, free
 
 You don't have to take my word for the trust story — the second half of this project's
-pitch is that you can go verify it in about two minutes, before spending anything:
+pitch is that you can verify it yourself before spending anything:
 
-1. Open the live portal (`<PORTAL_URL>`) and chat with the demo widget on the landing
+1. Run it locally ([`SETUP.md`](SETUP.md)) and chat with the demo widget on the landing
    page — no signup needed.
 2. Register, paste your own website's URL, watch it crawl your actual pages.
 3. **Model Studio**: optionally paste a free Groq or OpenRouter API key (both are free,
@@ -105,19 +102,6 @@ someone" — Slack/Gmail alerts, business-hours logic, the SLA sweep, the lead p
 - **Customer emails are masked** on every dashboard view (`j***@x.com`), enforced in the
   Postgres views the dashboard reads, not in frontend code that could forget it.
 - **API keys are never stored or logged on my server.** One file parses them, and tests check it.
-
-## Real, measured numbers
-
-*(Filled in from the live production trace — `docs/runbook.md` §11 — not estimated.
-Nothing here ships invented; see the runbook for exactly how each number is captured.)*
-
-| Metric | Value |
-|---|---|
-| Time to first token, demo mode | `<TBD>` ms |
-| Crawl time, a 25-page site | `<TBD>` s |
-| Cold visitor → chatting on their own site | `<TBD>` min |
-| Deflection rate, demo tenant | `<TBD>` % |
-| Demo-mode running cost | ₹0/month (free-tier keys, budget-capped) |
 
 ## What I'd build next with a real client
 

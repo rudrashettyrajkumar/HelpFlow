@@ -41,7 +41,7 @@ it onto the native Linux filesystem, deploy from there.
    drvfs.
 3. `railway link` (select the existing FastAPI service if not already linked in this
    shell) then `railway up`.
-4. Watch the build log for the `pip install -r requirements.txt` step to finish clean —
+4. Watch the build log for the `pip install --require-hashes -r requirements.lock` step to finish clean —
    the `langchain-*`/`langgraph`/`flashrank` stack is the slow part (~2–3 min).
 5. Once deployed, `railway logs` and confirm `Application startup complete` with no
    traceback (the create_collection startup call should log once, idempotently).

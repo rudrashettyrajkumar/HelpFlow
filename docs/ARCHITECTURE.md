@@ -485,7 +485,7 @@ transitions. The UI epics MUST invoke the `ui-ux-pro-max`/`dataviz` skills befor
 screens/charts. Every state — empty, loading, error, demo-exhausted, trial-gate — is a
 designed moment, not an apology.
 
-### 8.1 Portal (Next.js 14 App Router on Vercel) — E8 + E9, the biggest surface
+### 8.1 Portal (Next.js 16 App Router on Vercel) — E8 + E9, the biggest surface
 
 - **Landing** (public): hero with a LIVE embedded widget over a seeded demo tenant
   ("ask it anything about this fake company"), the three-tier explainer, architecture
@@ -526,7 +526,7 @@ Last-Event-ID, mobile-first, host-CSS isolated) **plus v2 states**: the `notice`
 | Vectors | Qdrant Cloud (existing cluster) | Free | ₹0 | `helpflow_chunks` |
 | DB | Supabase Postgres | Free | ₹0 | app tables + `n8n` schema + users/leads |
 | Cache/limits | Upstash Redis (existing) | Free | ₹0 | `hf:` prefix: rate + demo budget + embedsig + wa dedup |
-| Portal+console | Vercel | Free | ₹0 | Next.js 14 |
+| Portal+console | Vercel | Free | ₹0 | Next.js 16 |
 | Widget | Cloudflare Pages | Free | ₹0 | embed.js + iframe app + demo.html |
 | Alerts+leads | Slack + Gmail | Free | ₹0 | n8n notifications to Raj |
 | WhatsApp (opt) | Meta Cloud API test number | Free | ₹0 | E11 |
@@ -576,9 +576,9 @@ helpflow/
 │               normalize-wa.js · dedup.js · verify-signature.js
 ├── sql/        001_schema.sql · 002_views_rls.sql · 003_users_trials.sql★
 ├── widget/     Vite + React bubble + embed.js + demo.html
-├── portal/     ★ Next.js 14 — landing · auth · wizard · Model Studio · console (was console/)
+├── portal/     ★ Next.js 16 — landing · auth · wizard · Model Studio · console (was console/)
 ├── scripts/    export-workflows.mjs · check-sync.mjs · apply-sql.sh
-└── Dockerfile · requirements.txt · .env.example · README.md · CASE-STUDY.md · CLAUDE.md
+└── Dockerfile · requirements.txt + *.lock · .env.example · README.md · CASE-STUDY.md · CLAUDE.md
 ```
 
 ---
