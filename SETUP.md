@@ -19,7 +19,7 @@ Time estimate: ~20 minutes, most of it waiting on free-tier signups.
 
 | Service | What it's for | Sign up |
 |---|---|---|
-| **Supabase** | Postgres — conversations, users, escalations | https://supabase.com |
+| **Neon** | Postgres — conversations, users, escalations | https://neon.com |
 | **Qdrant Cloud** | Vector store — the crawled site's content | https://cloud.qdrant.io |
 | **Upstash** | Redis — rate limits, demo budget counters | https://upstash.com |
 | **Groq** | Free-tier chat model for demo mode | https://console.groq.com |
@@ -27,11 +27,9 @@ Time estimate: ~20 minutes, most of it waiting on free-tier signups.
 
 For each:
 
-1. **Supabase** → New project → wait for it to provision → Settings → Database → copy
-   the **Session pooler** connection string (`SUPABASE_DB_URL` — NOT the direct
-   connection, it's IPv6-only on the free tier and won't work here) → Settings → API →
-   copy the Project URL (`SUPABASE_URL`) and the `service_role` key
-   (`SUPABASE_SERVICE_KEY`). The `anon` key is not used: browsers never talk to Supabase.
+1. **Neon** → New project → Connect → turn **Connection pooling off** → copy the
+   connection string (`SUPABASE_DB_URL`; the name dates from Supabase). Supabase also
+   works: use its **Session pooler** string. Browsers never talk to the database.
 2. **Qdrant Cloud** → Create cluster (free tier, any region) → copy the cluster URL
    (`QDRANT_URL`) and API key (`QDRANT_API_KEY`).
 3. **Upstash** → Create Redis database → REST API tab → copy `UPSTASH_REDIS_REST_URL`
@@ -68,9 +66,7 @@ GROQ_API_KEY=<from step 1>
 QDRANT_URL=<from step 1>
 QDRANT_API_KEY=<from step 1>
 
-SUPABASE_DB_URL=<session pooler string, from step 1>
-SUPABASE_URL=<from step 1>
-SUPABASE_SERVICE_KEY=<from step 1>
+SUPABASE_DB_URL=<connection string, from step 1>
 
 UPSTASH_URL=<from step 1>
 UPSTASH_TOKEN=<from step 1>
@@ -102,7 +98,7 @@ SUPABASE_DB_URL="<same value as .env>" scripts/apply-sql.sh --assert
 python -m backend.scripts.create_collection
 ```
 
-The first command applies all six migrations and runs the assertion scripts (schema
+The first command applies all migrations and runs the assertion scripts (schema
 shape, RLS, users/trials, events idempotency) — expect `== done ==` with no errors. The
 second idempotently creates the `helpflow_chunks` Qdrant collection with its payload
 indexes.
@@ -113,19 +109,18 @@ indexes.
 
 ```bash
 python -m backend.scripts.seed_demo_tenant \
-  --name "HelpFlow Demo" \
-  --url https://docs.python.org/3/tutorial/ \
+  --url https://helpflow-widget.pages.dev/demo-shop/ \
   --max-pages 8
 ```
 
-This crawls a real public docs site (small and crawl-friendly — already smoke-tested
-during this project's own build: 8 pages → ~1,000 chunks, no failures) and prints:
+This crawls the help pages of an invented shop (`widget/public/demo-shop`, 6 pages; they
+must be deployed first, because the crawler refuses local addresses) and prints:
 
 ```
-tenant_id=<uuid> name='HelpFlow Demo' url=https://docs.python.org/3/tutorial/ pages=8 chunks=~1080
+widget_key=acade000-0000-4000-8000-000000000001 name='Acme Co' url=... pages=6 chunks=...
 ```
 
-**Copy that `tenant_id` — you'll need it as the widget key in the next two steps.**
+**The widget key is always this value. You need it in the next two steps.**
 Swap the `--url` for your own site (or any small public docs site) if you'd rather test
 against something else; `--max-pages` caps how much it crawls.
 
@@ -152,10 +147,10 @@ npm install
 npm run dev
 ```
 
-Open **`http://localhost:5173/demo.html?key=<tenant_id from step 4>`**.
+Open **`http://localhost:5173/demo.html?key=<widget key from step 4>`**.
 
 Try:
-- **A real question** — e.g. "What is a list comprehension?" → watch tokens stream in,
+- **A real question** — e.g. "How long does delivery take?" → watch tokens stream in,
   then click the citation chip to see the source page it came from.
 - **An escalation** — type "I want a refund" → watch it decline to guess and hand off,
   instead of making up a policy. (No Slack ping without n8n, but the conversation is
@@ -222,8 +217,8 @@ cd ../portal && npm run lint && npm run build
 
 ## Troubleshooting
 
-- **`/health` shows `"supabase": "down"`** — double check you used the **session
-  pooler** connection string, not the direct one (Supabase free tier's direct host is
+- **`/health` shows `"supabase": "down"`** — on Neon, use the string
+  without `-pooler` in the host. On Supabase, use the **session pooler** (its direct host is
   IPv6-only and usually unreachable from WSL).
 - **pip install hangs/crawls for minutes** — you're installing into a venv on `/mnt/d`.
   Recreate it at `/home/raj/.venvs/helpflow` (step 2) instead.
