@@ -24,14 +24,18 @@ def _point(id_, text, source_url, score, tenant_id):
     )
 
 
+def _response(*points):
+    return SimpleNamespace(points=list(points))
+
+
 async def test_every_search_call_carries_the_tenant_filter():
     captured_filters = []
 
-    async def fake_search(*, collection_name, query_vector, query_filter, limit):
+    async def fake_query_points(*, collection_name, query, query_filter, limit, with_payload):
         captured_filters.append(query_filter)
-        return [_point("p1", "hello", "https://a.example/x", 0.9, "tenant-a")]
+        return _response(_point("p1", "hello", "https://a.example/x", 0.9, "tenant-a"))
 
-    fake_qdrant = SimpleNamespace(search=fake_search)
+    fake_qdrant = SimpleNamespace(query_points=fake_query_points)
 
     with (
         patch("backend.agents.retrieval_agent.embed", AsyncMock(return_value=[[0.1] * 768])),
@@ -57,11 +61,11 @@ async def test_cross_tenant_isolation_tenant_a_cannot_see_tenant_b_chunks():
         "tenant-b": [_point("b1", "b content", "https://b.example", 0.9, "tenant-b")],
     }
 
-    async def fake_search(*, collection_name, query_vector, query_filter, limit):
+    async def fake_query_points(*, collection_name, query, query_filter, limit, with_payload):
         tenant_id = query_filter.must[0].match.value
-        return points_by_tenant[tenant_id]
+        return _response(*points_by_tenant[tenant_id])
 
-    fake_qdrant = SimpleNamespace(search=fake_search)
+    fake_qdrant = SimpleNamespace(query_points=fake_query_points)
 
     with (
         patch("backend.agents.retrieval_agent.embed", AsyncMock(return_value=[[0.1] * 768])),
@@ -75,12 +79,12 @@ async def test_cross_tenant_isolation_tenant_a_cannot_see_tenant_b_chunks():
 
 
 async def test_empty_queries_degrades_to_empty_result_without_calling_qdrant():
-    fake_qdrant = SimpleNamespace(search=AsyncMock())
+    fake_qdrant = SimpleNamespace(query_points=AsyncMock())
     with patch("backend.agents.retrieval_agent.get_qdrant", return_value=fake_qdrant):
         result = await retrieve([], "tenant-a")
     assert result.chunks == []
     assert result.low_relevance is True
-    fake_qdrant.search.assert_not_called()
+    fake_qdrant.query_points.assert_not_called()
 
 
 async def test_embedding_failure_degrades_to_low_relevance_empty_result():
@@ -93,10 +97,10 @@ async def test_embedding_failure_degrades_to_low_relevance_empty_result():
 
 
 async def test_all_searches_failing_degrades_to_low_relevance_empty_result():
-    async def failing_search(*, collection_name, query_vector, query_filter, limit):
+    async def failing_query_points(*, collection_name, query, query_filter, limit, with_payload):
         raise RuntimeError("qdrant unreachable")
 
-    fake_qdrant = SimpleNamespace(search=failing_search)
+    fake_qdrant = SimpleNamespace(query_points=failing_query_points)
     with (
         patch("backend.agents.retrieval_agent.embed", AsyncMock(return_value=[[0.1] * 768])),
         patch("backend.agents.retrieval_agent.get_qdrant", return_value=fake_qdrant),
@@ -107,10 +111,10 @@ async def test_all_searches_failing_degrades_to_low_relevance_empty_result():
 
 
 async def test_best_score_below_threshold_flags_low_relevance():
-    async def fake_search(*, collection_name, query_vector, query_filter, limit):
-        return [_point("p1", "weak match", "https://a.example", 0.05, "tenant-a")]
+    async def fake_query_points(*, collection_name, query, query_filter, limit, with_payload):
+        return _response(_point("p1", "weak match", "https://a.example", 0.05, "tenant-a"))
 
-    fake_qdrant = SimpleNamespace(search=fake_search)
+    fake_qdrant = SimpleNamespace(query_points=fake_query_points)
     with (
         patch("backend.agents.retrieval_agent.embed", AsyncMock(return_value=[[0.1] * 768])),
         patch("backend.agents.retrieval_agent.get_qdrant", return_value=fake_qdrant),
