@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.channels import conversation_store
 from backend.channels.conversation_store import ConversationNotFound
@@ -29,9 +29,11 @@ from backend.middleware.rate_limit import (
     check_tenant_message_limit,
     increment_conversation_message_count,
     increment_tenant_message_count,
+    limit_per_ip,
 )
 from backend.middleware.tenant_auth import resolve_tenant
 from backend.pipeline.chat_pipeline import run_chat_once, run_chat_stream
+from backend.utils.text import CleanText
 
 router = APIRouter()
 
@@ -48,7 +50,11 @@ def _parse_cfg(request: Request) -> RunConfig:
 
 class ChatRequest(BaseModel):
     conversation_id: str | None = None
-    message: str
+    message: CleanText = Field(min_length=1, max_length=4000)
+
+
+# Shared by both chat routes: one visitor must not use up a tenant's daily messages.
+_ip_limit = Depends(limit_per_ip("chat", "RATE_MESSAGES_PER_IP_HOUR", 3600))
 
 
 async def _resolve(body: ChatRequest, tenant_id: str) -> tuple[dict, dict]:
@@ -78,7 +84,7 @@ async def _resolve(body: ChatRequest, tenant_id: str) -> tuple[dict, dict]:
     return tenant, conversation
 
 
-@router.post("/chat/stream", response_model=None)
+@router.post("/chat/stream", response_model=None, dependencies=[_ip_limit])
 async def chat_stream(
     body: ChatRequest,
     request: Request,
@@ -103,7 +109,7 @@ async def chat_stream(
     )
 
 
-@router.post("/chat")
+@router.post("/chat", dependencies=[_ip_limit])
 async def chat_once(
     body: ChatRequest,
     request: Request,

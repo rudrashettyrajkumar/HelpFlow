@@ -10,6 +10,7 @@ from pathlib import Path
 
 from backend.utils import supabase_client
 from backend.utils.config import get_settings
+from backend.utils.ids import is_uuid
 
 _PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
 
@@ -69,6 +70,8 @@ async def is_owner(tenant_id: str, user_id: str) -> bool:
     not a 403, so a request can never be used to probe whether a tenant id
     exists at all.
     """
+    if not is_uuid(tenant_id):
+        return False
     row = await supabase_client.fetchrow(
         "SELECT 1 FROM tenants WHERE id = $1 AND owner_user_id = $2", tenant_id, user_id
     )

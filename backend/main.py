@@ -23,6 +23,7 @@ from backend.api import (
     widget,
     workspaces,
 )
+from backend.middleware.body_limit import BodyLimitMiddleware
 from backend.scripts.create_collection import ensure_collection
 from backend.utils import redis_client, supabase_client
 from backend.utils.config import get_settings
@@ -62,6 +63,9 @@ async def _lifespan(_app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title="HelpFlow", version="0.1.0", lifespan=_lifespan)
+
+    # Added before CORS, so CORS wraps it and browsers can read the 413.
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.MAX_REQUEST_BYTES)
 
     # CORS: the widget is embedded on arbitrary client sites and the console
     # lives on Vercel — both cross-origin. FRONTEND_ORIGIN is comma-separated;

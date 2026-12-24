@@ -20,11 +20,12 @@ import logging
 import time
 from typing import Literal
 
-from fastapi import APIRouter
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
 from backend.llm import catalog, factory
 from backend.llm.runconfig import Selection
+from backend.middleware.rate_limit import limit_per_ip
 from backend.services import demo_budget, embed_signature
 from backend.utils.config import get_settings
 
@@ -33,9 +34,9 @@ _log = logging.getLogger("helpflow.api.models")
 
 
 class ValidateRequest(BaseModel):
-    provider: str
-    model: str
-    key: str
+    provider: str = Field(max_length=32)
+    model: str = Field(min_length=1, max_length=200)
+    key: str = Field(min_length=1, max_length=512)
     kind: Literal["chat", "embed"] = "chat"
 
 
@@ -82,7 +83,10 @@ async def get_demo_budget() -> dict:
     }
 
 
-@router.post("/api/models/validate")
+@router.post(
+    "/api/models/validate",
+    dependencies=[Depends(limit_per_ip("validate", "RATE_KEY_VALIDATE_PER_IP_HOUR", 3600))],
+)
 async def validate_model(body: ValidateRequest) -> dict:
     if not catalog.is_known_provider(body.provider):
         return {"ok": False, "error_code": "unknown_provider"}

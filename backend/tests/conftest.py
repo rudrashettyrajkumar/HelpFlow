@@ -78,6 +78,16 @@ def _no_real_redis(monkeypatch):
     from backend.utils.redis_client import UpstashRedis
 
     monkeypatch.setattr(UpstashRedis, "_command", _raise_redis_unavailable)
+    monkeypatch.setattr(UpstashRedis, "pipeline", _raise_redis_unavailable)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_local_rate_limits():
+    """Redis is "down" in tests, so per-IP limits count in process memory. Every
+    test client shares one address; start each test at zero."""
+    from backend.middleware import rate_limit
+
+    rate_limit._local_counts.clear()
 
 
 class _LLMCallGuard:

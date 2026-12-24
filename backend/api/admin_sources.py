@@ -34,6 +34,7 @@ from backend.middleware.tenant_auth import require_admin_tenant
 from backend.services import embed_signature
 from backend.utils import supabase_client
 from backend.utils.config import get_settings
+from backend.utils.ids import is_uuid
 from backend.utils.sse import format_event
 
 router = APIRouter()
@@ -200,9 +201,11 @@ async def list_sources(tenant_id: str = Depends(require_admin_tenant)) -> list[d
 async def _load_owned_source(source_id: str, tenant_id: str) -> dict:
     """404 for both "never existed" and "belongs to another tenant" — a 403
     would leak whether the source_id exists in someone else's tenant."""
-    row = await supabase_client.fetchrow(
-        "SELECT id, tenant_id, url FROM sources WHERE id = $1", source_id
-    )
+    row = None
+    if is_uuid(source_id):
+        row = await supabase_client.fetchrow(
+            "SELECT id, tenant_id, url FROM sources WHERE id = $1", source_id
+        )
     if row is None or str(row["tenant_id"]) != tenant_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Source not found.")
     return {"id": str(row["id"]), "url": row["url"]}

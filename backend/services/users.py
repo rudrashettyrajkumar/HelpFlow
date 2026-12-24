@@ -15,9 +15,11 @@ treat an unreachable database as "no such user" or "password OK".
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cache
 from typing import Any
 
 import asyncpg
@@ -61,11 +63,18 @@ def _to_user(record: Any) -> AuthUser:
     )
 
 
+@cache
+def _decoy_hash() -> str:
+    return hash_password(uuid.uuid4().hex)
+
+
 async def register_user(email: str, password: str) -> AuthUser:
     """Create a new account. Raises `EmailAlreadyRegistered` / `AuthUnavailable`."""
     email_norm = _normalize_email(email)
     user_id = str(uuid.uuid4())
-    password_hash = hash_password(password)
+    # PBKDF2 takes hundreds of milliseconds of CPU; on the event loop it would
+    # freeze every open chat stream.
+    password_hash = await asyncio.to_thread(hash_password, password)
     try:
         row = await supabase_client.fetchrow(
             "INSERT INTO users (id, email, password_hash) VALUES ($1, $2, $3) "
@@ -96,7 +105,11 @@ async def authenticate(email: str, password: str) -> AuthUser:
         )
     except Exception as exc:  # noqa: BLE001 — can't verify ⇒ 503, never a false accept
         raise AuthUnavailable(str(exc)) from exc
-    if row is None or not verify_password(password, row["password_hash"]):
+    # Unknown emails do the same work as known ones, so response time does not
+    # reveal who has an account.
+    stored = row["password_hash"] if row else await asyncio.to_thread(_decoy_hash)
+    verified = await asyncio.to_thread(verify_password, password, stored)
+    if row is None or not verified:
         raise InvalidCredentials
     return _to_user(row)
 

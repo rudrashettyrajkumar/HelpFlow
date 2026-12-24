@@ -13,6 +13,7 @@ import uuid
 from typing import Any
 
 from backend.utils import supabase_client
+from backend.utils.ids import is_uuid
 
 
 class ConversationNotFound(Exception):
@@ -26,6 +27,8 @@ def _row(record: Any) -> dict[str, Any]:
 async def get_tenant(tenant_id: str) -> dict[str, Any] | None:
     import json
 
+    if not is_uuid(tenant_id):
+        return None
     row = await supabase_client.fetchrow(
         "SELECT id, name, widget_config, sensitive_intents, plan FROM tenants WHERE id = $1",
         tenant_id,
@@ -49,6 +52,8 @@ async def count_ready_sources(tenant_id: str) -> int:
 
 
 async def get_conversation(conversation_id: str) -> dict[str, Any] | None:
+    if not is_uuid(conversation_id):
+        return None
     row = await supabase_client.fetchrow(
         "SELECT id, tenant_id, channel, external_ref, status, assigned_agent, "
         "customer_email, low_conf_streak, last_activity_at, created_at, updated_at "

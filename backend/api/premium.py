@@ -18,28 +18,27 @@ import logging
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header
 from fastapi.responses import JSONResponse
 from jose import JWTError
 from pydantic import BaseModel, Field
 
 from backend.channels.conversation_store import insert_event
+from backend.middleware.rate_limit import limit_per_ip
 from backend.utils import supabase_client
 from backend.utils.config import get_settings
-from backend.utils.redis_client import get_redis, hf_key
 from backend.utils.security import decode_jwt
+from backend.utils.text import CleanText
 
 router = APIRouter()
 _log = logging.getLogger("helpflow.api.premium")
 
-_DAY_TTL_S = 24 * 3600
-
 
 class PremiumContactRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    email: str = Field(min_length=3, max_length=254)
-    company: str | None = Field(default=None, max_length=160)
-    message: str = Field(min_length=1, max_length=4000)
+    name: CleanText = Field(min_length=1, max_length=120)
+    email: CleanText = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    company: CleanText | None = Field(default=None, max_length=160)
+    message: CleanText = Field(min_length=1, max_length=4000)
     source: Literal["gate", "landing"] = "landing"
 
 
@@ -52,20 +51,6 @@ async def _optional_user_id(authorization: str | None = Header(default=None)) ->
         return decode_jwt(authorization[7:].strip()).get("sub")
     except JWTError:
         return None
-
-
-async def _under_ip_rate_limit(ip: str) -> bool:
-    """3/day/IP (spec Req 6, `PREMIUM_CONTACT_DAILY_PER_IP`). A Redis outage
-    lets the request through — errors degrade, never break (invariant #7)."""
-    key = hf_key("premium", "ip", ip)
-    try:
-        count = await get_redis().incr(key)
-        if count == 1:
-            await get_redis().expire(key, _DAY_TTL_S)
-    except Exception as exc:  # noqa: BLE001
-        _log.warning("premium-contact rate check failed; allowing", extra={"error": str(exc)})
-        return True
-    return count <= get_settings().PREMIUM_CONTACT_DAILY_PER_IP
 
 
 async def _notify_wf_p(lead_id: str, body: PremiumContactRequest) -> None:
@@ -102,23 +87,15 @@ async def _notify_wf_p(lead_id: str, body: PremiumContactRequest) -> None:
             )
 
 
-@router.post("/api/premium-contact")
+@router.post(
+    "/api/premium-contact",
+    dependencies=[Depends(limit_per_ip("premium", "PREMIUM_CONTACT_DAILY_PER_IP", 24 * 3600))],
+)
 async def premium_contact(
     body: PremiumContactRequest,
-    request: Request,
     background_tasks: BackgroundTasks,
     user_id: str | None = Depends(_optional_user_id),
 ) -> JSONResponse:
-    ip = request.client.host if request.client else "unknown"
-    if not await _under_ip_rate_limit(ip):
-        return JSONResponse(
-            status_code=429,
-            content={
-                "error": "rate_limited",
-                "detail": "Too many contact requests from this address today.",
-            },
-        )
-
     row = await supabase_client.fetchrow(
         "INSERT INTO premium_leads (user_id, name, email, company, message, source) "
         "VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",

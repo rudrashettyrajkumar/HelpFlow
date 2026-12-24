@@ -26,6 +26,7 @@ from backend.channels import conversation_store
 from backend.middleware.tenant_auth import require_admin_tenant
 from backend.services.users import load_user
 from backend.utils.security import decode_jwt
+from backend.utils.text import CleanText
 
 router = APIRouter()
 
@@ -90,7 +91,7 @@ async def list_messages(
 
 
 class ReplyRequest(BaseModel):
-    body: str = Field(min_length=1, max_length=4000)
+    body: CleanText = Field(min_length=1, max_length=4000)
 
 
 @router.post("/conversations/{conversation_id}/reply")

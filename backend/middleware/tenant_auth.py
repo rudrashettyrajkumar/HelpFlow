@@ -22,6 +22,7 @@ from jose import JWTError
 
 from backend.services import trials
 from backend.utils.config import get_settings
+from backend.utils.ids import is_uuid
 from backend.utils.security import decode_jwt
 
 
@@ -110,6 +111,8 @@ async def require_admin_tenant(
         )
 
     if admin_match:
+        if not is_uuid(x_tenant_id):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
         return x_tenant_id
 
     if not await trials.is_owner(x_tenant_id, user_id):

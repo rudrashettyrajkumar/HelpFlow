@@ -16,10 +16,7 @@ def test_anonymous_submission_is_202_and_inserts_a_row(client):
 
     with (
         patch("backend.api.premium.supabase_client.fetchrow", fake_fetchrow),
-        patch("backend.api.premium.get_redis") as fake_get_redis,
     ):
-        fake_get_redis.return_value.incr = AsyncMock(return_value=1)
-        fake_get_redis.return_value.expire = AsyncMock(return_value=1)
         resp = client.post(
             "/api/premium-contact",
             json={"name": "Jo", "email": "jo@example.com", "message": "tell me more"},
@@ -38,10 +35,7 @@ def test_logged_in_submission_attaches_user_id(client):
 
     with (
         patch("backend.api.premium.supabase_client.fetchrow", fake_fetchrow),
-        patch("backend.api.premium.get_redis") as fake_get_redis,
     ):
-        fake_get_redis.return_value.incr = AsyncMock(return_value=1)
-        fake_get_redis.return_value.expire = AsyncMock(return_value=1)
         resp = client.post(
             "/api/premium-contact",
             json={
@@ -57,21 +51,17 @@ def test_logged_in_submission_attaches_user_id(client):
 
 
 def test_over_the_daily_ip_cap_is_429(client):
-    async def fake_fetchrow(query, *args):  # pragma: no cover — must not be reached
-        raise AssertionError("insert must not run once the IP cap is hit")
+    body = {"name": "Jo", "email": "jo@example.com", "message": "tell me more"}
+    fetchrow = AsyncMock(return_value=_LEAD_ROW)
+    with patch("backend.api.premium.supabase_client.fetchrow", fetchrow):
+        codes = [client.post("/api/premium-contact", json=body).status_code for _ in range(4)]
+    assert codes == [202, 202, 202, 429]  # PREMIUM_CONTACT_DAILY_PER_IP=3
+    assert fetchrow.await_count == 3
 
-    with (
-        patch("backend.api.premium.supabase_client.fetchrow", fake_fetchrow),
-        patch("backend.api.premium.get_redis") as fake_get_redis,
-    ):
-        # 4 is over PREMIUM_CONTACT_DAILY_PER_IP=3
-        fake_get_redis.return_value.incr = AsyncMock(return_value=4)
-        resp = client.post(
-            "/api/premium-contact",
-            json={"name": "Jo", "email": "jo@example.com", "message": "tell me more"},
-        )
 
-    assert resp.status_code == 429
+def test_invalid_email_is_422(client):
+    body = {"name": "Jo", "email": "not-an-email", "message": "tell me more"}
+    assert client.post("/api/premium-contact", json=body).status_code == 422
 
 
 def test_webhook_failure_still_returns_202_and_logs_a_workflow_error_event(client, monkeypatch):
@@ -97,12 +87,9 @@ def test_webhook_failure_still_returns_202_and_logs_a_workflow_error_event(clien
 
     with (
         patch("backend.api.premium.supabase_client.fetchrow", fake_fetchrow),
-        patch("backend.api.premium.get_redis") as fake_get_redis,
         patch("backend.api.premium.httpx.AsyncClient", return_value=_RaisingClient()),
         patch("backend.api.premium.insert_event", fake_insert_event),
     ):
-        fake_get_redis.return_value.incr = AsyncMock(return_value=1)
-        fake_get_redis.return_value.expire = AsyncMock(return_value=1)
         resp = client.post(
             "/api/premium-contact",
             json={"name": "Jo", "email": "jo@example.com", "message": "tell me more"},

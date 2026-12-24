@@ -16,9 +16,15 @@ beats a broken request path.
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import time
+from collections.abc import Awaitable, Callable
+
+from fastapi import HTTPException, Request, status
 
 from backend.ingestion.errors import IngestValidationError
+from backend.utils.client_ip import client_ip
 from backend.utils.config import get_settings
 from backend.utils.redis_client import get_redis, hf_key
 
@@ -30,6 +36,72 @@ _HOUR_TTL_S = 3600
 
 class RateLimitExceeded(Exception):
     """A chat-path rate limit was exceeded (E3 catches this into a 429)."""
+
+
+# In-process counters, used only while Redis is unreachable: {key: (count, expires)}.
+_local_counts: dict[str, tuple[int, float]] = {}
+_MAX_LOCAL_KEYS = 10_000
+
+
+def _hit_locally(key: str, window_s: int) -> int:
+    now = time.monotonic()
+    if len(_local_counts) >= _MAX_LOCAL_KEYS:
+        for stale in [k for k, (_, expires) in _local_counts.items() if expires <= now]:
+            del _local_counts[stale]
+        if len(_local_counts) >= _MAX_LOCAL_KEYS:
+            _local_counts.clear()
+    count, expires = _local_counts.get(key, (0, 0.0))
+    if expires <= now:
+        count, expires = 0, now + window_s
+    _local_counts[key] = (count + 1, expires)
+    return count + 1
+
+
+async def _hit(key: str, window_s: int) -> int:
+    """Count one request in a fixed window and return the running total.
+
+    These limits protect sign-in and other people's API keys, so a Redis outage
+    falls back to per-process counting instead of "no limit". INCR and EXPIRE go
+    in one round trip: a counter left without a TTL would block a caller forever.
+    """
+    try:
+        count, _ = await get_redis().pipeline(("INCR", key), ("EXPIRE", key, window_s, "NX"))
+        return int(count)
+    except Exception as exc:  # noqa: BLE001 — any Redis failure means "count here instead"
+        _log.warning("rate limit store unavailable; counting locally", extra={"error": str(exc)})
+        return _hit_locally(key, window_s)
+
+
+async def _enforce(key: str, *, limit: int, window_s: int) -> None:
+    if await _hit(key, window_s) > limit:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Please wait a while and try again.",
+            headers={"Retry-After": str(window_s)},
+        )
+
+
+def limit_per_ip(scope: str, setting: str, window_s: int) -> Callable[[Request], Awaitable[None]]:
+    """A route dependency: at most `Settings.<setting>` requests per IP per window."""
+
+    async def dependency(request: Request) -> None:
+        await _enforce(
+            hf_key("rl", scope, "ip", client_ip(request)),
+            limit=getattr(get_settings(), setting),
+            window_s=window_s,
+        )
+
+    return dependency
+
+
+async def check_login_email(email: str) -> None:
+    """Limit sign-in attempts against one account, whatever address they come from."""
+    digest = hashlib.sha256(email.encode()).hexdigest()[:32]  # keep the address out of Redis
+    await _enforce(
+        hf_key("rl", "login", "email", digest),
+        limit=get_settings().RATE_LOGIN_PER_EMAIL_HOUR,
+        window_s=_HOUR_TTL_S,
+    )
 
 
 async def check_and_increment_tenant_crawl(tenant_id: str) -> None:

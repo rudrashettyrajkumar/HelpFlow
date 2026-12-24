@@ -28,14 +28,16 @@ from backend.services import trials
 from backend.utils import supabase_client
 from backend.utils.config import get_settings
 from backend.utils.qdrant_client import get_qdrant
+from backend.utils.text import CleanText
 
 router = APIRouter()
 _log = logging.getLogger("helpflow.api.workspaces")
 
 
 class CreateWorkspaceRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    website_url: str = Field(min_length=1, max_length=2048)
+    name: CleanText = Field(min_length=1, max_length=120)
+    # http(s) only: the portal renders this as a link.
+    website_url: CleanText = Field(max_length=2048, pattern=r"^https?://[^\s/]+")
 
 
 @router.post("/api/workspaces", response_model=None)
