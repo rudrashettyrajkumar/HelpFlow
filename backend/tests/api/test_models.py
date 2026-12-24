@@ -56,7 +56,7 @@ def test_demo_budget_degrades_to_full_cap_when_redis_unavailable(client):
     resp = client.get("/api/demo-budget")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["chat"] == {"remaining": 150, "cap": 150}
+    assert body["chat"] == {"remaining": 130, "cap": 130}
     assert body["embed"] is None  # the local model has no limit
     assert "resets_at" in body
 

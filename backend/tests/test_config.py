@@ -15,7 +15,7 @@ def test_defaults_populate():
     assert s.DEMO_REWRITER_MODEL.startswith("groq/")
     assert s.DEMO_ANSWERER_MODEL.startswith("groq/")
     assert s.DEMO_EMBED_MODEL == "local/bge-small-en-v1.5"
-    assert s.DEMO_CHAT_DAILY == 150
+    assert s.DEMO_CHAT_DAILY == 130
     assert s.DEMO_EMBED_DAILY == 100
 
 

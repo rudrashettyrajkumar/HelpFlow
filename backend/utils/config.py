@@ -77,7 +77,7 @@ class Settings(BaseSettings):
     # --- Demo-mode shared daily budget (Upstash `hf:demo:{yyyymmdd}:*`, spec E4
     # Req 6) — checked BEFORE every demo-mode provider call; BYOK never counts
     # against these.
-    DEMO_CHAT_DAILY: int = 150
+    DEMO_CHAT_DAILY: int = 130  # model calls; Groq allows 100 a day for each of the two models
     DEMO_EMBED_DAILY: int = 100  # only for a provider model; local embedding is not counted
 
     # --- FlashRank cross-encoder rerank (spec E4 Req 1, ~4MB ONNX, CPU) -------

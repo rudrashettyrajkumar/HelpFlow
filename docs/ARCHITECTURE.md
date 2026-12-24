@@ -254,7 +254,7 @@ and the UI says that HelpFlow's own embedder is used then.
   answering in December 2026. It has no quota and no key. **Never a paid or proprietary
   model on Raj's keys.**
 - **Global daily budget** in Redis: `hf:demo:{yyyymmdd}:chat` and `:embed`, env caps
-  (`DEMO_CHAT_DAILY` default 150, `DEMO_EMBED_DAILY` default 100, only used with a provider model), checked BEFORE the
+  (`DEMO_CHAT_DAILY` default 130, `DEMO_EMBED_DAILY` default 100, only used with a provider model), checked BEFORE the
   provider call. Over budget → the additive SSE `notice` event / HTTP 429 JSON:
   > *"HelpFlow's demo runs on shared free-tier keys (Groq + OpenRouter's free open-source
   > models) — and today's shared quota is used up. It resets at midnight UTC. Or skip the
@@ -322,8 +322,10 @@ owner to open Model Studio. Deleting a workspace's last source releases the pin.
 - Rewrite + answer share the user's ONE selected chat model in BYOK; demo mode may split
   roles via env.
 
-**Capacity math (demo mode):** 150 chat + 100 embed calls/day fits inside Groq's 1K/day
-and OpenRouter's free-tier quota with real headroom ≈ $0.00/month. BYOK costs Raj nothing.
+**Capacity math (demo mode):** one chat message takes two model calls, one
+for each of two Groq models, so 130 calls/day are about 65 messages. Groq's free plan allowed
+100 requests a day for each model in December 2026, and other demos on the same key share
+them. Embedding runs on the server. Cost: $0.00/month. BYOK costs Raj nothing.
 
 ---
 
