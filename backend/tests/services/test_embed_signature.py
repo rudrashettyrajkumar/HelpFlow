@@ -112,7 +112,7 @@ async def test_embed_byok_never_touches_the_demo_budget(monkeypatch):
     monkeypatch.setattr(embed_signature.demo_budget, "check_and_increment", budget_mock)
 
     async def fake_batch(texts, selection):
-        return [[0.1] * 768 for _ in texts]
+        return [[0.1] * 384 for _ in texts]
 
     monkeypatch.setattr(embed_signature, "_embed_batch", fake_batch)
 

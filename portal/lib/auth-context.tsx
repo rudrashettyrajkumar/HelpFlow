@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import type { ReactNode } from 'react'
 import * as api from './api'
 import { clearToken, getToken, setToken, setUnauthorizedHandler } from './auth-token'
+import { ApiError } from './types'
 import type { AuthUser } from './types'
 
 type AuthState = {
@@ -46,7 +47,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     refresh()
-      .catch(() => clearToken())
+      .catch((err) => {
+        // Only a rejected token signs the user out, not an unreachable server.
+        if (err instanceof ApiError && err.status === 401) clearToken()
+      })
       .finally(() => setInitializing(false))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

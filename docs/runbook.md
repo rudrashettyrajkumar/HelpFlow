@@ -11,6 +11,32 @@ command exists, it's given verbatim.
 
 ---
 
+## Free plans: Render, Neon, Cloudflare Pages, Vercel
+
+This replaces sections 0, 1, 6 and 10 when Railway, Supabase and n8n are not used.
+
+1. **Neon**: create a project in Singapore, next to the Render service. Copy the connection
+   string with connection pooling off. It also holds the vectors (`VECTOR_STORE=pgvector`),
+   because Qdrant Cloud asked for a payment card in December 2026.
+2. **Render**: `render.yaml` lists every variable of the `helpflow-demo` service. If you make
+   the service by hand instead of from the Blueprint, copy the values from that file, and set
+   the health check path to `/livez`.
+3. **Cloudflare Pages** (widget, section 3) and **Vercel** (portal, section 4). The API
+   address is `https://helpflow-demo.onrender.com`. The demo widget key is always
+   `acade000-0000-4000-8000-000000000001`.
+4. **GitHub**: add the secrets and the variable listed at the top of
+   `.github/workflows/setup-database.yml`, then run that workflow once. It creates the tables
+   and loads the demo shop. Run it after the widget is deployed: it crawls those pages.
+
+- `CLIENT_IP_HEADER=CF-Connecting-IP`: Cloudflare, in front of Render, sets this header and
+  answers 403 to a request that brings its own. `X-Forwarded-For` can be forged there.
+- Do not point an uptime monitor at the API. It would keep the server and the database awake
+  and use up the free hours of the month.
+- Without n8n, a handed-over chat still appears in the portal inbox; no Slack message or
+  email is sent.
+
+---
+
 ## 0. Prerequisites
 
 - [ ] Railway account with the existing FastAPI + n8n services (stood up in E1/E6)
@@ -56,12 +82,11 @@ that's the point, it catches a forgotten var at boot instead of at first request
 already have):
 
 ```
-DEMO_REWRITER_MODEL=groq/openai/gpt-oss-120b
+DEMO_REWRITER_MODEL=groq/openai/gpt-oss-20b
 DEMO_ANSWERER_MODEL=groq/openai/gpt-oss-120b
-DEMO_FALLBACK_MODELS=openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-20b
-DEMO_EMBED_MODEL=openrouter/nvidia/nemotron-3.5-embed-1b:free
-DEMO_CHAT_DAILY=150
-DEMO_EMBED_DAILY=100
+DEMO_FALLBACK_MODELS=groq/openai/gpt-oss-20b,openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-120b
+DEMO_EMBED_MODEL=local/bge-small-en-v1.5
+DEMO_CHAT_DAILY=130
 JWT_SECRET=<openssl rand -hex 32>
 JWT_TTL_DAYS=7
 RAJ_LINKEDIN_URL=<your profile>
@@ -80,8 +105,7 @@ old one: delete their sources and crawl again (the seeded demo tenant too).
 Set `CLIENT_IP_HEADER=X-Real-IP` on Railway. Without it, every visitor shares one rate limit.
 
 Plus the pre-existing `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `QDRANT_URL`,
-`QDRANT_API_KEY`, `SUPABASE_DB_URL`, `SUPABASE_URL`,
-`SUPABASE_SERVICE_KEY`, `UPSTASH_URL`, `UPSTASH_TOKEN`, `ADMIN_TOKEN`, `HANDOFF_TOKEN`,
+`QDRANT_API_KEY`, `SUPABASE_DB_URL`, `UPSTASH_URL`, `UPSTASH_TOKEN`, `ADMIN_TOKEN`, `HANDOFF_TOKEN`,
 `N8N_HANDOFF_URL`, and set `FRONTEND_ORIGIN` to the **exact** widget + portal origins
 (§6 below) — never `*` in prod.
 
@@ -185,7 +209,7 @@ reply from the console in another tab — the subscribe stream should push it li
 3. Seed (or confirm) the demo tenant:
    ```bash
    ADMIN_TOKEN=<...> SUPABASE_DB_URL=<...> QDRANT_URL=<...> QDRANT_API_KEY=<...> \
-     python -m backend.scripts.seed_demo_tenant
+     python -m backend.scripts.seed_demo_tenant --url https://<widget>/demo-shop/
    ```
 4. Copy the printed demo tenant id into `NEXT_PUBLIC_DEMO_TENANT_WIDGET_KEY` (§4.2) and
    redeploy the portal.
@@ -288,7 +312,7 @@ Expect empty output. Confirm every var in `.env.example` has a trailing comment
 ## 10. GitHub Actions keepalive secrets
 
 Repo → Settings → Secrets and variables → Actions → add: `QDRANT_URL`,
-`QDRANT_API_KEY`, `SUPABASE_DB_URL`, `FASTAPI_BASE_URL`, `N8N_BASE_URL`. Trigger
+`QDRANT_API_KEY`, `SUPABASE_DB_URL`. Trigger
 `.github/workflows/keepalive.yml` once manually (`workflow_dispatch`) to confirm it
 runs green before relying on the daily schedule.
 

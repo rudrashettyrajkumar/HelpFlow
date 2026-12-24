@@ -83,7 +83,7 @@ DELETED: backend/utils/llm_router.py, backend/utils/embeddings.py
    "demo_exhausted"|"embed_mismatch"|"key_invalid", message, links[]}`. Existing event
    shapes byte-compatible with E3.
 9. **Config** (`utils/config.py`): rename `ROUTER_MODEL/ANSWER_MODEL/EMBED_MODEL` →
-   `DEMO_REWRITER_MODEL/DEMO_ANSWERER_MODEL/DEMO_EMBED_MODEL`; add `DEMO_CHAT_DAILY=150`,
+   `DEMO_REWRITER_MODEL/DEMO_ANSWERER_MODEL/DEMO_EMBED_MODEL`; add `DEMO_CHAT_DAILY=130`,
    `DEMO_EMBED_DAILY=100`, `RERANK_ENABLED=true`. Rewrite `.env.example` with a comment
    per var. Health check's `llm` probe keys off the demo chain.
 

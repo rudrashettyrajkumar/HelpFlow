@@ -116,7 +116,7 @@ def bind_json_mode(model: BaseChatModel, selection: Selection) -> Any:
 def parse_env_model(env_id: str) -> tuple[str, str]:
     """Split an env-config `provider/model` id (`openrouter/nvidia/x`, `groq/y`) into
     (provider, provider-native model id). Bare ids default to openrouter."""
-    for provider in ("openrouter", "groq"):
+    for provider in ("openrouter", "groq", "local"):
         prefix = f"{provider}/"
         if env_id.startswith(prefix):
             return provider, env_id.removeprefix(prefix)

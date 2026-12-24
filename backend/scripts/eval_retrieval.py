@@ -1,6 +1,6 @@
 """Retrieval quality eval harness (spec E3 deliverable) — NOT a pytest suite.
 
-Run deliberately, against LIVE Qdrant + LIVE OpenRouter embeddings, once `.env` is
+Run deliberately, against the LIVE vector store + LIVE OpenRouter embeddings, once `.env` is
 filled in and a demo tenant has been seeded (`scripts/seed_demo_tenant.py`):
 
     python -m backend.scripts.eval_retrieval --tenant-name "HelpFlow Demo"

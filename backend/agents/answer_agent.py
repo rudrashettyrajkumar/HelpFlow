@@ -33,6 +33,7 @@ _HISTORY_TURNS = 6
 
 # Matches citation markers the model emits inline, e.g. "...ships in 3-5 days [1][3]."
 _CITATION_RE = re.compile(r"\[(\d+)\]")
+_WIDE_CITATION_RE = re.compile(r"【(\d+)[^】]{0,30}】")
 
 _IDENTITY_CACHE: str | None = None
 _CITATION_RULES_CACHE: str | None = None
@@ -109,6 +110,23 @@ def build_messages(
     ]
 
 
+async def _plain_citations(tokens: AsyncIterator[str]) -> AsyncIterator[str]:
+    """`【1】` and `【1†L3】`, which gpt-oss sometimes writes, become `[1]`. Otherwise the
+    widget shows no source for the answer. A marker can be split over several tokens."""
+    held = ""
+    async for token in tokens:
+        held += token
+        start = held.rfind("【")
+        if start >= 0 and "】" not in held[start:] and len(held) - start < 40:
+            ready, held = held[:start], held[start:]
+        else:
+            ready, held = held, ""
+        if ready := _WIDE_CITATION_RE.sub(r"[\1]", ready):
+            yield ready
+    if held:
+        yield held
+
+
 def stream_answer(
     chunks: list[RetrievedChunk],
     history: list[dict[str, Any]],
@@ -128,7 +146,7 @@ def stream_answer(
     messages = build_messages(
         chunks, history, question, low_relevance, business_name, business_tone
     )
-    return guard_stream(gateway.stream("answer", messages, cfg))
+    return guard_stream(_plain_citations(gateway.stream("answer", messages, cfg)))
 
 
 def cited_sources(chunks: list[RetrievedChunk], answer_text: str) -> list[dict[str, object]]:

@@ -37,6 +37,21 @@ _ranker_failed = False  # remember a failed init; don't retry every turn
 _load_lock = threading.Lock()
 
 
+def _one_thread_session(ranker: Any) -> Any:
+    """ONNX starts a thread per CPU core, and they busy-wait for work. On a small
+    container that burned about 18 times the CPU of one thread and was no faster
+    (15 passages: 1.8 against 0.1-0.2 CPU seconds)."""
+    import onnxruntime
+
+    options = onnxruntime.SessionOptions()
+    options.intra_op_num_threads = 1
+    options.inter_op_num_threads = 1
+    model = next(ranker.model_dir.glob("*.onnx"))
+    return onnxruntime.InferenceSession(
+        str(model), options, providers=["CPUExecutionProvider"]
+    )
+
+
 def _get_ranker() -> Any:
     """Build the FlashRank ranker once; None when unavailable (degrade).
 
@@ -50,7 +65,9 @@ def _get_ranker() -> Any:
         try:
             from flashrank import Ranker
 
-            _ranker = Ranker(max_length=512, cache_dir=get_settings().RERANK_CACHE_DIR)
+            ranker = Ranker(max_length=512, cache_dir=get_settings().RERANK_CACHE_DIR)
+            ranker.session = _one_thread_session(ranker)
+            _ranker = ranker
         except Exception as exc:  # noqa: BLE001 — missing dep/model is a degrade, not a break
             _ranker_failed = True
             _log.warning(f"flashrank unavailable; rerank disabled: {exc!r}")

@@ -212,7 +212,7 @@ def test_mismatched_embed_model_is_409_before_any_streaming(client):
 
 def test_matching_embed_model_passes_the_pin_check(client):
     async def fake_get_pin(tenant_id):
-        return "openrouter/nvidia/nemotron-3.5-embed-1b:free"
+        return "openrouter/qwen/qwen3-embedding-4b"
 
     async def fake_run_ingestion(*, tenant_id, url, sitemap_url, max_pages, cfg=None):
         yield {"stage": "ready", "pages": 0, "chunks": 0}
@@ -229,7 +229,7 @@ def test_matching_embed_model_passes_the_pin_check(client):
             headers={
                 **_ADMIN_HEADERS,
                 "X-Embed-Provider": "openrouter",
-                "X-Embed-Model": "nvidia/nemotron-3.5-embed-1b:free",
+                "X-Embed-Model": "qwen/qwen3-embedding-4b",
                 "X-Embed-Key": "sk-or-x",
             },
         )

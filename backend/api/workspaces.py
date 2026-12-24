@@ -26,9 +26,8 @@ from pydantic import BaseModel, Field
 from backend.middleware.jwt_auth import get_current_user_id
 from backend.services import trials
 from backend.utils import supabase_client
-from backend.utils.config import get_settings
-from backend.utils.qdrant_client import get_qdrant
 from backend.utils.text import CleanText
+from backend.utils.vector_store import get_vector_store
 
 router = APIRouter()
 _log = logging.getLogger("helpflow.api.workspaces")
@@ -107,22 +106,11 @@ async def delete_workspace(tenant_id: str, user_id: str = Depends(get_current_us
     if not await trials.is_owner(tenant_id, user_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
 
-    from qdrant_client import models
-
     try:
-        await get_qdrant().delete(
-            collection_name=get_settings().QDRANT_COLLECTION,
-            points_selector=models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="tenant_id", match=models.MatchValue(value=tenant_id)
-                    )
-                ]
-            ),
-        )
+        await get_vector_store().delete_tenant(tenant_id)
     except Exception as exc:  # noqa: BLE001 — best-effort purge; the row delete must still proceed
         _log.warning(
-            "qdrant purge failed during workspace delete",
+            "vector purge failed during workspace delete",
             extra={"tenant_id": tenant_id, "error": str(exc)},
         )
 

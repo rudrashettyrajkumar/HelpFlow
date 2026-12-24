@@ -236,24 +236,25 @@ models at short notice, so `python -m backend.scripts.check_models` repeats that
 | Provider | Kind | Chat models (headliners) | Embeddings |
 |---|---|---|---|
 | **Groq** | free (no card) | `openai/gpt-oss-120b` ★rec · `openai/gpt-oss-20b` | — (none; UI says so) |
-| **OpenRouter** | freemium | `google/gemma-4-31b-it:free` ★rec · `nvidia/nemotron-3-ultra-550b-a55b:free` · `nvidia/nemotron-3.5-super-vl:free` · `nvidia/nemotron-3.5-lightning:free` · `google/gemma-4-26b-a4b-it:free` (+ custom id escape hatch) | `nvidia/nemotron-3.5-embed-1b:free` ★rec (768 of 2048 dims, $0) · `qwen/qwen3-embedding-4b` · `openai/text-embedding-3-small` |
-| **Gemini** | freemium | `gemini-3.8-flash` ★rec · `gemini-3.5-flash-lite` | `gemini-embedding-001` (768) |
+| **OpenRouter** | freemium | `google/gemma-4-31b-it:free` ★rec · `nvidia/nemotron-3-ultra-550b-a55b:free` · `nvidia/nemotron-3.5-super-vl:free` · `nvidia/nemotron-3.5-lightning:free` · `google/gemma-4-26b-a4b-it:free` (+ custom id escape hatch) | `qwen/qwen3-embedding-4b` ★rec · `openai/text-embedding-3-small` |
+| **Gemini** | freemium | `gemini-3.8-flash` ★rec · `gemini-3.5-flash-lite` | `gemini-embedding-001` |
 | **OpenAI** | paid | `gpt-6-luna` ★rec · `gpt-6-sol` · `gpt-5.5` | `text-embedding-3-small` ★rec · `text-embedding-3-large` |
 | **Anthropic** | paid | `claude-sonnet-5-6` ★rec · `claude-haiku-5-5` · `claude-opus-5-6` · `claude-fable-5-2` | — |
 
 `EMBED_PROVIDERS = (openrouter, openai, gemini)` — Groq and Anthropic ship no embedder,
-and the UI explains it ("pair your Groq key with a free OpenRouter key for embeddings").
+and the UI says that HelpFlow's own embedder is used then.
 
 ### 4.3 Demo mode — free open-source only, honest when exhausted (Raj hard rule)
 
-- Demo models (all set in `backend/utils/config.py`, env overrides): rewriter+answerer
-  `groq/openai/gpt-oss-120b`, then `DEMO_FALLBACK_MODELS` in order
-  (`openrouter/google/gemma-4-31b-it:free`, `groq/openai/gpt-oss-20b`);
-  embeddings `openrouter/nvidia/nemotron-3.5-embed-1b:free` (Groq has no embedder —
-  OpenRouter's scarcer daily quota is reserved for embeds). **Never a paid or proprietary
+- Demo models (all set in `backend/utils/config.py`, env overrides): rewriter
+  `groq/openai/gpt-oss-20b`, answerer `groq/openai/gpt-oss-120b` (Groq's limit per minute
+  counts for each model), then `DEMO_FALLBACK_MODELS` in order;
+  embeddings `local/bge-small-en-v1.5`: a 34 MB English model on the server's own CPU
+  (`backend/utils/local_embeddings.py`), since OpenRouter's free embedding models stopped
+  answering in December 2026. It has no quota and no key. **Never a paid or proprietary
   model on Raj's keys.**
 - **Global daily budget** in Redis: `hf:demo:{yyyymmdd}:chat` and `:embed`, env caps
-  (`DEMO_CHAT_DAILY` default 150, `DEMO_EMBED_DAILY` default 100), checked BEFORE the
+  (`DEMO_CHAT_DAILY` default 130, `DEMO_EMBED_DAILY` default 100, only used with a provider model), checked BEFORE the
   provider call. Over budget → the additive SSE `notice` event / HTTP 429 JSON:
   > *"HelpFlow's demo runs on shared free-tier keys (Groq + OpenRouter's free open-source
   > models) — and today's shared quota is used up. It resets at midnight UTC. Or skip the
@@ -286,7 +287,10 @@ and the UI explains it ("pair your Groq key with a free OpenRouter key for embed
 
 ### 4.5 One embedding space per tenant (ported from DocChat v3)
 
-All embedding providers are pinned to **768 dims** (Matryoshka / native). First crawl pins
+All embedding models give **384 dims** (the local model natively, providers by Matryoshka
+truncation). Every stored chunk names its model (`embed_model`), and a search only compares
+vectors of one model. The relevance threshold depends on the model as well:
+`LOCAL_RELEVANCE_THRESHOLD` was measured with `backend/scripts/calibrate_relevance.py`. First crawl pins
 `hf:embedsig:{tenant_id}` = `{provider, model, dims}`; later crawls with a different embed
 model → **409 with a designed explanation** (re-crawl from scratch to switch); queries
 ALWAYS embed with the pinned model. Key resolution for a query embed: request header key →
@@ -318,8 +322,10 @@ owner to open Model Studio. Deleting a workspace's last source releases the pin.
 - Rewrite + answer share the user's ONE selected chat model in BYOK; demo mode may split
   roles via env.
 
-**Capacity math (demo mode):** 150 chat + 100 embed calls/day fits inside Groq's 1K/day
-and OpenRouter's free-tier quota with real headroom ≈ $0.00/month. BYOK costs Raj nothing.
+**Capacity math (demo mode):** one chat message takes two model calls, one
+for each of two Groq models, so 130 calls/day are about 65 messages. Groq's free plan allowed
+100 requests a day for each model in December 2026, and other demos on the same key share
+them. Embedding runs on the server. Cost: $0.00/month. BYOK costs Raj nothing.
 
 ---
 
@@ -331,9 +337,13 @@ WhatsApp dedup, demo budget counters, embed-space pins. No business state in Red
 
 ### 5.1 Qdrant — one collection, tenant-filtered (as built in E1/E2, unchanged)
 
-Collection `helpflow_chunks` (768 dims, cosine); payload `tenant_id` (indexed, MANDATORY
+> Since December 2026 the store is chosen by `VECTOR_STORE`. The public demo uses
+> `pgvector`: the same fields as columns of the table `chunks` (`sql/008_chunks.sql`, `009_embedding_space.sql`), in the
+> same database as the rest. Code: `backend/utils/vector_store.py`.
+
+Collection `helpflow_chunks_384` (384 dims, cosine); payload `tenant_id` (indexed, MANDATORY
 filter at the single retrieval choke point, tested), `source_id` (indexed), `source_url`,
-`page_title`, `chunk_index`, `text`, `created_at`.
+`page_title`, `chunk_index`, `text`, `created_at`, `embed_model` (indexed, MANDATORY filter).
 
 ### 5.2 Supabase — tables (migrations in `sql/`; E1's tables unchanged, E5 ADDS three)
 
@@ -388,6 +398,10 @@ as their owner and have no tenant predicate, so that key could read every tenant
 revokes `anon`/`authenticated` on all views and tables, makes the views
 `security_invoker`, and stops default privileges from granting future tables.
 `sql/assert_no_public_access.sql` proves it.
+
+**Deflection rate** (`v_funnel`, redefined in `sql/010`; the portal calls it "Handled by
+AI"): chats with at least one AI reply that were never handed to a person, divided by all
+chats. It does not prove that the visitor was satisfied.
 
 ### 5.6 Support ethics & safety (README-visible, non-negotiable — v1 §5.4 + BYOK honesty)
 
@@ -452,7 +466,7 @@ GET    /chat/subscribe                ?conversation_id → SSE: message | status
 GET    /conversations · GET /conversations/{id}/messages
 POST   /conversations/{id}/reply|claim|resolve|handback     (guarded transitions)
 
-GET    /health                        → {status, qdrant, supabase, redis, llm}
+GET    /health                        → {status, vectors, supabase, redis, llm}
 ```
 
 ### 7.2 n8n webhooks (Railway URL; header-token auth in-workflow, LeadFlow discipline)

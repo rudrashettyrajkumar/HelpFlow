@@ -1,7 +1,6 @@
 import { byokHeaders } from '../lib/llmConfig'
+import { apiFetch } from './server'
 import { ApiError, type ChatEvent, type WidgetConfig } from './types'
-
-const API_URL = import.meta.env.VITE_API_URL as string
 
 async function throwIfError(res: Response): Promise<void> {
   if (res.ok) return
@@ -47,7 +46,7 @@ async function* parseSSE(
 }
 
 export async function fetchWidgetConfig(widgetKey: string): Promise<WidgetConfig> {
-  const res = await fetch(`${API_URL}/widget/config`, {
+  const res = await apiFetch('/widget/config', {
     headers: { 'X-Widget-Key': widgetKey },
   })
   await throwIfError(res)
@@ -62,7 +61,7 @@ export async function* streamChat(
   message: string,
   signal?: AbortSignal,
 ): AsyncGenerator<ChatEvent> {
-  const res = await fetch(`${API_URL}/chat/stream`, {
+  const res = await apiFetch('/chat/stream', {
     method: 'POST',
     headers: {
       'X-Widget-Key': widgetKey,

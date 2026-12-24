@@ -77,8 +77,8 @@ export function ModelStudioBody({
 
           {provider.embedding_models.length === 0 && (
             <p className="rounded-2xl border border-border px-3.5 py-3 text-xs text-foreground-muted">
-              {provider.name} doesn&apos;t offer an embedding model — pair this key with a
-              free OpenRouter key for embeddings, or stick with HelpFlow&apos;s default.
+              {provider.name} doesn&apos;t offer an embedding model. HelpFlow&apos;s own embedder
+              indexes your pages, at no cost to you.
             </p>
           )}
 

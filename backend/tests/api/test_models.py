@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
+from backend.utils.config import get_settings
+
 
 def test_get_models_returns_the_catalog_verbatim(client):
     resp = client.get("/api/models")
@@ -19,7 +21,7 @@ def test_get_models_returns_the_catalog_verbatim(client):
     model_ids = {m["id"] for m in openrouter["models"]}
     assert "nvidia/nemotron-3-ultra-550b-a55b:free" in model_ids
     embed_ids = {m["id"] for m in openrouter["embedding_models"]}
-    assert "nvidia/nemotron-3.5-embed-1b:free" in embed_ids
+    assert "qwen/qwen3-embedding-4b" in embed_ids
 
 
 def test_validate_unknown_provider_returns_ok_false(client):
@@ -54,12 +56,14 @@ def test_demo_budget_degrades_to_full_cap_when_redis_unavailable(client):
     resp = client.get("/api/demo-budget")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["chat"] == {"remaining": 150, "cap": 150}
-    assert body["embed"] == {"remaining": 100, "cap": 100}
+    assert body["chat"] == {"remaining": 130, "cap": 130}
+    assert body["embed"] is None  # the local model has no limit
     assert "resets_at" in body
 
 
-def test_demo_budget_reports_remaining_from_the_helper(client):
+def test_demo_budget_reports_remaining_from_the_helper(client, monkeypatch):
+    monkeypatch.setenv("DEMO_EMBED_MODEL", "openrouter/some/embedder:free")
+    get_settings.cache_clear()
     with patch(
         "backend.api.models.demo_budget.remaining_today", AsyncMock(side_effect=[12, 40])
     ):

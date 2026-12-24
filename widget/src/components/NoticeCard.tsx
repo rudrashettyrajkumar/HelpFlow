@@ -14,6 +14,7 @@ type Props = {
 
 const COPY: Record<NoticeCode, { icon: typeof Sparkles; headline: string }> = {
   demo_exhausted: { icon: Clock, headline: "Today's free demo quota is used up" },
+  demo_busy: { icon: Clock, headline: 'The free demo is busy right now' },
   key_invalid: { icon: AlertTriangle, headline: "That key didn't work" },
   embed_mismatch: { icon: RefreshCw, headline: 'This site needs a fresh crawl' },
 }

@@ -44,7 +44,7 @@ backend/scripts/cluster_gaps.py       # offline gap clustering → v_gaps cache 
 3. **Sources admin**: add URL/sitemap → E2 crawl SSE progress → per-page status + chunk
    counts → refresh/delete; trial page-cap note; the embed-mismatch 409 dialog (E8's)
    reused here.
-4. **Analytics**: KPI tiles (conversations, **deflection %** = ai_resolved/total,
+4. **Analytics**: KPI tiles (conversations, **deflection %** = ai_resolved/total (see `sql/010`),
    escalations, avg first response), volume/day chart, top questions, and the **Gap
    Report** hero — `cluster_gaps.py` batches `low_relevance` escalation questions through
    `prompts/gap_cluster.md` (demo-chain gateway call, offline) into themes cached for

@@ -89,7 +89,7 @@ export type ValidateResult = { ok: boolean; latency_ms?: number; error_code?: st
 
 export type DemoBudget = {
   chat: { remaining: number; cap: number }
-  embed: { remaining: number; cap: number }
+  embed: { remaining: number; cap: number } | null
   resets_at: string
 }
 

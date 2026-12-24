@@ -88,3 +88,21 @@ async def test_loading_the_model_does_not_block_the_event_loop(monkeypatch):
     await reranker.rerank("q", _chunks())
     assert len(threads) == 2
     assert threading.get_ident() not in threads
+
+
+def test_scoring_uses_one_thread(monkeypatch, tmp_path):
+    """Regression: the default of one busy-waiting thread per core made a question
+    several times more expensive, which a 0.1 CPU host cannot absorb."""
+    import onnxruntime
+
+    (tmp_path / "model.onnx").touch()
+    used = {}
+
+    def session(path, options, providers):
+        used.update(path=path, threads=options.intra_op_num_threads)
+        return "session"
+
+    monkeypatch.setattr(onnxruntime, "InferenceSession", session)
+    ranker = type("Ranker", (), {"model_dir": tmp_path})()
+    assert reranker._one_thread_session(ranker) == "session"
+    assert used == {"path": str(tmp_path / "model.onnx"), "threads": 1}

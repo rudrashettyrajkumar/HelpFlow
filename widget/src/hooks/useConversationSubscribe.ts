@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { serverReady } from '../api/server'
 import type { ConversationStatus } from '../api/types'
 
 const API_URL = import.meta.env.VITE_API_URL as string
@@ -26,11 +27,9 @@ export function useConversationSubscribe(conversationId: string | null) {
     setReplies([])
     setStatus(null)
 
-    const source = new EventSource(
-      `${API_URL}/chat/subscribe?conversation_id=${encodeURIComponent(conversationId)}`,
-    )
-
-    source.addEventListener('message', (evt) => {
+    let source: EventSource | null = null
+    let cancelled = false
+    const onMessage = (evt: Event) => {
       const data = JSON.parse((evt as MessageEvent).data) as {
         role: string
         body: string
@@ -39,14 +38,39 @@ export function useConversationSubscribe(conversationId: string | null) {
       if (seenRef.current.has(data.created_at)) return
       seenRef.current.add(data.created_at)
       setReplies((prev) => [...prev, { createdAt: data.created_at, body: data.body }])
-    })
-
-    source.addEventListener('status', (evt) => {
+    }
+    const onStatus = (evt: Event) => {
       const data = JSON.parse((evt as MessageEvent).data) as { status: ConversationStatus }
       setStatus(data.status)
-    })
+    }
 
-    return () => source.close()
+    // An open stream keeps the server and its database awake, so a forgotten tab would
+    // use up the free monthly hours. Hidden tabs disconnect; coming back replays the
+    // replies that were missed.
+    const connect = async () => {
+      if (document.hidden || source) return
+      // An EventSource opened against a sleeping server gives up for good.
+      const ready = await serverReady()
+      if (!ready || cancelled || document.hidden || source) return
+      source = new EventSource(
+        `${API_URL}/chat/subscribe?conversation_id=${encodeURIComponent(conversationId)}`,
+      )
+      source.addEventListener('message', onMessage)
+      source.addEventListener('status', onStatus)
+    }
+    const disconnect = () => {
+      source?.close()
+      source = null
+    }
+    const onVisibility = () => (document.hidden ? disconnect() : void connect())
+    document.addEventListener('visibilitychange', onVisibility)
+    void connect()
+
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisibility)
+      disconnect()
+    }
   }, [conversationId])
 
   return { replies, status }

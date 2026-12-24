@@ -1,0 +1,48 @@
+name: setup-database
+
+# Manual. Applies sql/ to the database, checks that no browser role can read it, and
+# loads the invented shop into the demo tenant. Safe to run again.
+#
+# Repository secrets: SUPABASE_DB_URL (Neon: the direct string), UPSTASH_URL,
+# UPSTASH_TOKEN, OPENROUTER_API_KEY (embeddings).
+# Repository variable: WIDGET_URL, for example https://helpflow-widget.pages.dev
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed_demo:
+        description: "Load the demo shop (the widget site must be deployed first)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency: setup-database
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the migrations and run the assertions
+        run: bash scripts/apply-sql.sh --assert
+      - uses: actions/setup-python@v5
+        if: inputs.seed_demo
+        with:
+          python-version: "3.12"
+      - name: Load the demo shop
+        if: inputs.seed_demo
+        env:
+          VECTOR_STORE: pgvector
+          DB_ACQUIRE_TIMEOUT_S: "15"
+          UPSTASH_URL: ${{ secrets.UPSTASH_URL }}
+          UPSTASH_TOKEN: ${{ secrets.UPSTASH_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          WIDGET_URL: ${{ vars.WIDGET_URL }}
+        run: |
+          pip install -q --require-hashes -r requirements.lock
+          python -m backend.scripts.seed_demo_tenant --url "${WIDGET_URL%/}/demo-shop/"

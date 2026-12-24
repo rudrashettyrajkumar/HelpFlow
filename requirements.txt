@@ -1,8 +1,8 @@
 # HelpFlow brain (FastAPI) runtime: direct dependencies. The image and CI install the
 # lock files. After editing this file or requirements-dev.txt, run scripts/lock.sh.
 # Featherweight container stays the
-# rule — no torch, no sentence-transformers; chat/embedding models are external
-# APIs (ARCHITECTURE §2).
+# rule — no torch, no sentence-transformers. Chat models are external APIs; the small
+# default embedding model runs on the CPU (backend/utils/local_embeddings.py).
 fastapi==0.139.0
 uvicorn[standard]==0.51.0
 pydantic-settings==2.14.2
@@ -20,6 +20,8 @@ langchain-google-genai~=4.2
 langgraph>=1.0,<2
 tokenizers<1              # flashrank 0.2 calls methods that 1.0 removed
 flashrank~=0.2            # open-source cross-encoder reranker (tiny ONNX, CPU)
+onnxruntime~=1.27         # runs the reranker and the local embedding model
+numpy>=2,<3
 
 # Ingestion (E2): chunk token-counting + website content extraction.
 tiktoken==0.13.0          # cl100k_base token counting for the chunker (§3.1 STEP 3)

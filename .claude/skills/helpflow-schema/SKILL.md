@@ -71,6 +71,7 @@ invariant, not an optimization. Same rule on `escalations.status`.
   - `v_conversations` — status, channel, last-message preview, escalation reason,
     `last_activity_at`; **customer_email masked** `j***@x.com`; no raw doc text.
   - `v_funnel` — per-status counts + **deflection rate** = ai_resolved / total.
+    ai_resolved = at least one AI reply and never escalated (`sql/010`).
   - `v_gaps` — `low_relevance` escalation questions; clustered themes added in E9.
   - `v_events` — recent per-conversation activity for the inbox timeline.
 

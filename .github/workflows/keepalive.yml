@@ -1,22 +1,17 @@
 name: keepalive
 
-# Daily keepalive + Qdrant orphan cleanup + Supabase ping (spec E10 Req 1/9,
-# ARCHITECTURE §9). Free-tier Qdrant/Supabase projects can pause after a
-# stretch of inactivity, and Railway Hobby containers idle down too — this is
-# the ₹0-cost tax for running the whole stack on free tiers. GitHub Actions'
-# free scheduled runs are the cheapest cron available that isn't n8n itself
-# (n8n stays out of this: it never touches vector-store internals).
+# Only for VECTOR_STORE=qdrant: runs when the repository variable VECTOR_STORE is
+# `qdrant`. The public demo keeps its vectors in Postgres (pgvector) and needs neither
+# the keepalive nor the cleanup.
 #
-# Runs `python -m backend.scripts.cleanup_orphans`, which pings Qdrant +
-# Supabase and deletes any orphaned Qdrant points, then curls the FastAPI and
-# n8n health endpoints as a second, independent warm-up (best-effort — a curl
-# failure here logs but never fails the job; UptimeRobot is the real monitor
-# for those, this is just extra traffic).
+# Daily: keeps the free Qdrant cluster alive (suspended after a week without use,
+# deleted about three weeks later) and deletes orphaned vectors. It does not call the API server on purpose: waking it every day would
+# spend the free hosting hours that all projects share.
 #
-# Required repo secrets (Settings → Secrets and variables → Actions):
-#   QDRANT_URL, QDRANT_API_KEY, SUPABASE_DB_URL   — same values as .env
-#   FASTAPI_BASE_URL                              — e.g. https://<app>.up.railway.app
-#   N8N_BASE_URL                                  — e.g. https://<n8n>.up.railway.app
+# GitHub disables scheduled workflows in a public repository after 60 days without
+# a commit and sends an email first. Re-enable it on the Actions page.
+#
+# Repository secrets: QDRANT_URL, QDRANT_API_KEY, SUPABASE_DB_URL.
 
 on:
   schedule:
@@ -25,6 +20,7 @@ on:
 
 jobs:
   keepalive:
+    if: vars.VECTOR_STORE == 'qdrant'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,22 +33,11 @@ jobs:
       - name: Install backend deps
         run: pip install --require-hashes -r requirements.lock
 
-      - name: Qdrant + Supabase keepalive and orphan cleanup
+      - name: Qdrant keepalive and orphan cleanup
         env:
           QDRANT_URL: ${{ secrets.QDRANT_URL }}
           QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
+          QDRANT_TIMEOUT_S: "15"
+          DB_ACQUIRE_TIMEOUT_S: "15"
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python -m backend.scripts.cleanup_orphans
-
-      - name: Warm FastAPI + n8n health endpoints (best-effort)
-        if: always()
-        env:
-          FASTAPI_BASE_URL: ${{ secrets.FASTAPI_BASE_URL }}
-          N8N_BASE_URL: ${{ secrets.N8N_BASE_URL }}
-        run: |
-          set +e
-          echo "FastAPI /health:"
-          curl -fsS --max-time 10 "$FASTAPI_BASE_URL/health" || echo "  (unreachable — non-fatal, UptimeRobot owns real alerting)"
-          echo "n8n /webhook/health:"
-          curl -fsS --max-time 10 "$N8N_BASE_URL/webhook/health" || echo "  (unreachable — non-fatal, UptimeRobot owns real alerting)"
-          exit 0

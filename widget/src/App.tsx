@@ -5,6 +5,7 @@ import type { WidgetConfig } from './api/types'
 import { Bubble } from './components/Bubble'
 import { Composer } from './components/Composer'
 import { MessageList } from './components/MessageList'
+import { ServerNotice } from './components/ServerNotice'
 import { SourcesDrawer } from './components/SourcesDrawer'
 import { StatusPill } from './components/StatusPill'
 import { useChatStream } from './hooks/useChatStream'
@@ -208,6 +209,7 @@ function Widget({ widgetKey }: { widgetKey: string }) {
             />
           </div>
 
+          <ServerNotice />
           <Composer
             value={draft}
             onChange={setDraft}

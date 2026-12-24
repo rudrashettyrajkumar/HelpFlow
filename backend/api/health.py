@@ -22,8 +22,8 @@ from fastapi.responses import JSONResponse
 from backend.llm.gateway import liveness
 from backend.utils import supabase_client
 from backend.utils.config import get_settings
-from backend.utils.qdrant_client import get_qdrant
 from backend.utils.redis_client import REDIS_TIMEOUT_S, get_redis, hf_key
+from backend.utils.vector_store import get_vector_store
 
 router = APIRouter()
 _log = logging.getLogger("helpflow.health")
@@ -32,8 +32,11 @@ _OK = "ok"
 _DOWN = "down"
 
 
-async def _check_qdrant() -> bool:
-    await asyncio.wait_for(get_qdrant().get_collections(), timeout=get_settings().QDRANT_TIMEOUT_S)
+async def _check_vectors() -> bool:
+    settings = get_settings()
+    in_postgres = settings.VECTOR_STORE == "pgvector"
+    timeout = settings.DB_ACQUIRE_TIMEOUT_S if in_postgres else settings.QDRANT_TIMEOUT_S
+    await asyncio.wait_for(get_vector_store().ping(), timeout=timeout)
     return True
 
 
@@ -64,15 +67,26 @@ async def _probe(name: str, check: Callable[[], Awaitable[bool]]) -> str:
         return _DOWN
 
 
+@router.api_route("/livez", methods=["GET", "HEAD"])
+async def livez() -> dict[str, str]:
+    """The process is up. This is what a hosting platform should poll.
+
+    Render asks every few seconds and restarts the service when the answer is not
+    2xx. `/health` would then spend database, Redis and provider quota all day, and
+    turn an outage of those services into a restart loop.
+    """
+    return {"status": "ok"}
+
+
 @router.api_route("/health", methods=["GET", "HEAD"])
 async def health() -> JSONResponse:
-    qdrant, supabase, redis, llm = await asyncio.gather(
-        _probe("qdrant", _check_qdrant),
+    vectors, supabase, redis, llm = await asyncio.gather(
+        _probe("vectors", _check_vectors),
         _probe("supabase", _check_supabase),
         _probe("redis", _check_redis),
         _probe("llm", _check_llm),
     )
-    deps = {"qdrant": qdrant, "supabase": supabase, "redis": redis, "llm": llm}
+    deps = {"vectors": vectors, "supabase": supabase, "redis": redis, "llm": llm}
     down = [v for v in deps.values() if v == _DOWN]
 
     if len(down) == len(deps):

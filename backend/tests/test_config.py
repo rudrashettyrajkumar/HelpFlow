@@ -8,14 +8,14 @@ from backend.utils.config import REQUIRED_IN_PROD, Settings, get_settings
 
 def test_defaults_populate():
     s = get_settings()
-    assert s.QDRANT_COLLECTION == "helpflow_chunks"
+    assert s.QDRANT_COLLECTION == "helpflow_chunks_384"
     assert s.RELEVANCE_THRESHOLD == 0.30
     assert s.MAX_PAGES == 50
     assert s.MAX_CONCURRENT_LLM_CALLS == 8
     assert s.DEMO_REWRITER_MODEL.startswith("groq/")
     assert s.DEMO_ANSWERER_MODEL.startswith("groq/")
-    assert s.DEMO_EMBED_MODEL.startswith("openrouter/")
-    assert s.DEMO_CHAT_DAILY == 150
+    assert s.DEMO_EMBED_MODEL == "local/bge-small-en-v1.5"
+    assert s.DEMO_CHAT_DAILY == 130
     assert s.DEMO_EMBED_DAILY == 100
 
 

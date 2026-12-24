@@ -13,13 +13,15 @@ Every embedding provider speaks OpenAI's `/embeddings` wire protocol —
 OpenRouter natively, OpenAI natively, Gemini via its OpenAI-compatible
 endpoint — so one httpx code path covers all three (ported from DocChat v3's
 `utils/embeddings.py`, `dc:` -> `hf:`, `session` -> `tenant`). Every request
-pins `dimensions=768` (Matryoshka truncation), which is what lets ONE
-`helpflow_chunks` collection serve every provider.
+pins `dimensions=384` (Matryoshka truncation), so ONE collection or table serves
+every provider. The default, `local/...`, needs no provider: it runs on this server
+(`utils/local_embeddings.py`).
 
 Everything here is best-effort around Redis (errors degrade, never break): a
 pin read failure degrades to "no pin", which at worst embeds a query in the
-tenant's currently-selected space — the same failure mode the app had before
-pinning existed.
+tenant's currently-selected space. Then nothing is found, because every chunk
+carries the signature of its space and a search only looks at one space: a wrong
+pin can never compare vectors of two models.
 """
 
 from __future__ import annotations
@@ -31,13 +33,13 @@ import httpx
 from backend.llm import factory
 from backend.llm.runconfig import RunConfig, Selection, describe_error
 from backend.services import demo_budget
-from backend.utils import supabase_client
+from backend.utils import local_embeddings, supabase_client
 from backend.utils.config import get_settings
 from backend.utils.redis_client import get_redis, hf_key
+from backend.utils.vector_store import EMBED_DIM
 
 _log = logging.getLogger("helpflow.embed_signature")
 
-EMBED_DIM = 768
 # OpenAI-compatible bases per embedding provider (not secrets; keys come from
 # the request or config).
 _BASES: dict[str, str] = {
@@ -45,6 +47,10 @@ _BASES: dict[str, str] = {
     "openai": "https://api.openai.com/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
 }
+LOCAL = "local"
+# Texts per step of a crawl. A CPU needs seconds for these, and the visitor sees progress
+# after each step.
+LOCAL_BATCH_SIZE = 4
 # Sits on the pre-reply hot path for queries and on the ingest path for
 # chunks; cap it tight so a slow gateway degrades rather than hangs.
 EMBED_TIMEOUT_S = 10.0
@@ -78,6 +84,23 @@ def signature(selection: Selection) -> str:
 def request_selection(cfg: RunConfig) -> Selection:
     """The embedding selection this request ASKS for (BYOK header or demo env)."""
     return cfg.embed or server_default_selection()
+
+
+def relevance_threshold(selection: Selection) -> float:
+    """The score below which nothing relevant was found. Models score differently."""
+    s = get_settings()
+    return s.LOCAL_RELEVANCE_THRESHOLD if selection.provider == LOCAL else s.RELEVANCE_THRESHOLD
+
+
+def batch_size(selection: Selection) -> int:
+    configured = get_settings().EMBED_BATCH_SIZE
+    return min(LOCAL_BATCH_SIZE, configured) if selection.provider == LOCAL else configured
+
+
+async def warm_up() -> None:
+    """Load the local model at startup, so no visitor waits for it."""
+    if server_default_selection().provider == LOCAL:
+        await embed(["warm up"], query=True)
 
 
 def is_demo_embed(cfg: RunConfig) -> bool:
@@ -120,10 +143,28 @@ async def _embed_batch(texts: list[str], selection: Selection) -> list[list[floa
     return vectors
 
 
+async def _embed_locally(texts: list[str], selection: Selection, query: bool) -> list[list[float]]:
+    if selection.model != local_embeddings.MODEL_NAME:
+        raise EmbeddingError(f"unknown local embedding model {selection.model!r}")
+    try:
+        return await local_embeddings.embed(
+            texts, folder=get_settings().LOCAL_MODEL_DIR, query=query
+        )
+    except Exception as exc:  # noqa: BLE001 — missing files or a runtime error: degrade
+        raise EmbeddingError(f"local embedding failed: {exc!r}") from exc
+
+
 async def embed(
-    texts: list[str], selection: Selection | None = None, *, is_demo: bool = True
+    texts: list[str],
+    selection: Selection | None = None,
+    *,
+    is_demo: bool = True,
+    query: bool = False,
 ) -> list[list[float]]:
-    """Embed `texts` → 768-dim vectors, batching `EMBED_BATCH_SIZE` per request.
+    """Embed `texts` → 384-dim vectors, batching `EMBED_BATCH_SIZE` per request.
+
+    `query` says that the texts are questions, not passages; the local model treats
+    them differently. The local model costs nothing, so it is outside the demo budget.
 
     `is_demo` (the caller's `cfg.embed is None`, NOT inferred from `selection`
     — a BYOK user who happens to pick the same model as the demo default must
@@ -136,12 +177,14 @@ async def embed(
     if not texts:
         return []
     sel = selection or server_default_selection()
+    if sel.provider == LOCAL:
+        return await _embed_locally(texts, sel, query)
     if is_demo:
         await demo_budget.check_and_increment("embed")
-    batch_size = get_settings().EMBED_BATCH_SIZE
+    size = batch_size(sel)
     vectors: list[list[float]] = []
-    for start in range(0, len(texts), batch_size):
-        batch = texts[start : start + batch_size]
+    for start in range(0, len(texts), size):
+        batch = texts[start : start + size]
         vectors.extend(await _embed_batch(batch, sel))
     return vectors
 
@@ -186,8 +229,8 @@ async def query_selection(tenant_id: str, cfg: RunConfig) -> Selection:
     If the pinned provider matches the request's embed provider, the user's
     key serves the query. Otherwise fall back to the server default when the
     pin is in the server's space; as a last resort use the request selection
-    (wrong space, but retrieval already degrades to low-relevance rather than
-    erroring — same contract as every other retrieval failure).
+    (wrong space: the search then finds no chunk of that space, which counts as low
+    relevance, so the visitor gets a person instead of a wrong answer).
     """
     requested = request_selection(cfg)
     pinned = await get_pin(tenant_id)

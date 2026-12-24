@@ -24,3 +24,6 @@ dist/
 
 # TypeScript incremental build state
 *.tsbuildinfo
+
+# Local embedding model (backend/utils/local_embeddings.py)
+/models/

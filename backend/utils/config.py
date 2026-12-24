@@ -12,26 +12,24 @@ sensitive-intent set, the admin/handoff tokens, and the per-widget rate limits.
 
 import logging
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _log = logging.getLogger("helpflow.config")
 
-# Keys that MUST be present before prod traffic. The LLM gateways, all three
-# data stores (vectors, Postgres, cache), and the admin/handoff shared secrets
-# are load-bearing: a prod box that can neither reach a model, persist a
-# conversation, rate-limit, nor authenticate the handoff webhook is broken.
+# Keys that MUST be present before prod traffic. The LLM gateways, the data stores
+# (Postgres, cache, and Qdrant if it holds the vectors), and the admin secret are
+# load-bearing: a prod box that can neither reach a model, persist a conversation nor
+# rate-limit is broken. n8n is optional; its secret is required once its URL is set.
 REQUIRED_IN_PROD: tuple[str, ...] = (
     "OPENROUTER_API_KEY",
     "GROQ_API_KEY",
-    "QDRANT_URL",
-    "QDRANT_API_KEY",
     "SUPABASE_DB_URL",
     "UPSTASH_URL",
     "UPSTASH_TOKEN",
     "ADMIN_TOKEN",
-    "HANDOFF_TOKEN",
     "JWT_SECRET",
 )
 
@@ -55,16 +53,21 @@ class Settings(BaseSettings):
     # retire models at short notice; `python -m backend.scripts.check_models`
     # compares these and the BYOK catalog with the live provider lists.
     # BYOK requests ignore these entirely (`llm/runconfig.py`).
-    DEMO_REWRITER_MODEL: str = "groq/openai/gpt-oss-120b"
+    # Two different Groq models on purpose: Groq limits tokens per minute for each model
+    # (8,000 on the free plan, about two answers), so together they serve twice as much.
+    DEMO_REWRITER_MODEL: str = "groq/openai/gpt-oss-20b"
     DEMO_ANSWERER_MODEL: str = "groq/openai/gpt-oss-120b"
     # Comma-separated, tried in order after the primary. Keep two providers in
     # the list so an outage of one still leaves an answer.
     DEMO_FALLBACK_MODELS: str = (
-        "openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-20b"
+        "groq/openai/gpt-oss-20b,openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-120b"
     )
-    # Must return 768 dimensions. Changing it needs a re-crawl: vectors from two
-    # models are not comparable.
-    DEMO_EMBED_MODEL: str = "openrouter/nvidia/nemotron-3.5-embed-1b:free"
+    # `local/...` runs on this server's CPU (utils/local_embeddings.py): no key and no
+    # quota. In December 2026 the free embedding models of OpenRouter stopped answering.
+    # A provider model must return 384 dimensions. Changing it needs a re-crawl: vectors
+    # from two models are not comparable.
+    DEMO_EMBED_MODEL: str = "local/bge-small-en-v1.5"
+    LOCAL_MODEL_DIR: str = "models"  # the image ships the model (Dockerfile)
 
     # --- Provider credentials (demo mode only; BYOK keys arrive per-request) --
     OPENROUTER_API_KEY: str | None = None  # primary gateway (chat + embeddings)
@@ -74,26 +77,26 @@ class Settings(BaseSettings):
     # --- Demo-mode shared daily budget (Upstash `hf:demo:{yyyymmdd}:*`, spec E4
     # Req 6) — checked BEFORE every demo-mode provider call; BYOK never counts
     # against these.
-    DEMO_CHAT_DAILY: int = 150
-    DEMO_EMBED_DAILY: int = 100
+    DEMO_CHAT_DAILY: int = 130  # model calls; Groq allows 100 a day for each of the two models
+    DEMO_EMBED_DAILY: int = 100  # only for a provider model; local embedding is not counted
 
     # --- FlashRank cross-encoder rerank (spec E4 Req 1, ~4MB ONNX, CPU) -------
     RERANK_ENABLED: bool = True
     RERANK_CACHE_DIR: str = "/tmp"  # the image ships the model here (Dockerfile)
 
-    # --- Vectors (Qdrant) -----------------------------------------------
+    # --- Vectors ----------------------------------------------------------
+    # "qdrant", or "pgvector" to keep them in the Postgres database below
+    # (utils/vector_store.py). Changing it needs a re-crawl.
+    VECTOR_STORE: Literal["qdrant", "pgvector"] = "qdrant"
     QDRANT_URL: str | None = None
     QDRANT_API_KEY: str | None = None
-    QDRANT_COLLECTION: str = "helpflow_chunks"
+    QDRANT_COLLECTION: str = "helpflow_chunks_384"
 
-    # --- Supabase / Postgres --------------------------------------------
-    # The brain talks to Postgres over asyncpg (guarded UPDATEs + LISTEN/NOTIFY,
-    # ARCHITECTURE §5.2/§3.3), so SUPABASE_DB_URL (the SESSION POOLER connection
-    # string) is the load-bearing one — it connects as a privileged role that
-    # bypasses RLS, which is exactly the "service-role, server-only" contract.
-    # No anon key: browsers never talk to Supabase (sql/007).
-    SUPABASE_URL: str | None = None
-    SUPABASE_SERVICE_KEY: str | None = None
+    # --- Postgres -------------------------------------------------------
+    # Any Postgres 15+ works; the name dates from Supabase. Neon: the DIRECT
+    # connection string (host without `-pooler`). Supabase: the SESSION POOLER.
+    # It must connect as the role that owns the tables, which bypasses RLS.
+    # Browsers never talk to the database (sql/007).
     SUPABASE_DB_URL: str | None = None
 
     # --- Cache / rate limits (Upstash Redis, `hf:` prefix) ---------------
@@ -152,6 +155,11 @@ class Settings(BaseSettings):
     # Escalation: best cosine below this ⇒ low_relevance ⇒ escalate not guess
     # (ARCHITECTURE §3.2 STEP 3/4, invariant #1). Grounded-or-handoff.
     RELEVANCE_THRESHOLD: float = 0.30
+    # The local model scores unrelated texts higher, so it needs its own value. Measured
+    # with `scripts/calibrate_relevance.py`, and set low on purpose: short searches such as
+    # "opening hours" score only 0.54. Questions that share words with the pages ("tax
+    # return help", 0.64) pass at any usable value; there the answer prompt has to refuse.
+    LOCAL_RELEVANCE_THRESHOLD: float = 0.53
     # Intents that ALWAYS reach a human (ARCHITECTURE §3.2). Comma-separated in
     # env; read the parsed form via `sensitive_intents`.
     SENSITIVE_INTENTS: str = "refund,complaint,cancel,human"
@@ -167,9 +175,9 @@ class Settings(BaseSettings):
     RATE_REGISTER_PER_IP_HOUR: int = 10
     RATE_KEY_VALIDATE_PER_IP_HOUR: int = 30
     RATE_MESSAGES_PER_IP_HOUR: int = 60
-    # The header your hosting proxy sets to the real client address (Railway:
-    # X-Real-IP). Leave empty when nothing sits in front of the app: clients
-    # could forge it.
+    # The header your hosting proxy sets to the real client address (Render:
+    # CF-Connecting-IP, Railway: X-Real-IP). Leave empty when nothing sits in
+    # front of the app: clients could forge it.
     CLIENT_IP_HEADER: str = ""
     MAX_REQUEST_BYTES: int = 256 * 1024
 
@@ -200,7 +208,12 @@ class Settings(BaseSettings):
             _log.warning(
                 "CLIENT_IP_HEADER is not set: behind a proxy, all visitors share one rate limit."
             )
-        missing = [k for k in REQUIRED_IN_PROD if not getattr(self, k)]
+        required = REQUIRED_IN_PROD
+        if self.N8N_HANDOFF_URL:
+            required += ("HANDOFF_TOKEN",)
+        if self.VECTOR_STORE == "qdrant":
+            required += ("QDRANT_URL", "QDRANT_API_KEY")
+        missing = [k for k in required if not getattr(self, k)]
         if not missing:
             return self
         if self.ENV == "prod":

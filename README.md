@@ -57,7 +57,7 @@ flowchart LR
         WFP["WF-P premium lead"]
         WFO["WF-O SLA sweep + digest"]
     end
-    Q[(Qdrant<br/>vectors)]
+    Q[(pgvector or Qdrant<br/>vectors)]
     S[(Supabase<br/>conversations, users)]
     R[(Upstash Redis<br/>rate limits, budget)]
     SL[Slack]
@@ -88,8 +88,10 @@ Two backends, one thin webhook boundary (`docs/ARCHITECTURE.md` §2):
   hours, the hourly SLA sweep + daily ops digest, premium-lead notify, (optional)
   WhatsApp. Anything "when X, notify/route" — n8n never makes an LLM call.
 
-Stores: **Qdrant** (vectors, tenant-filtered at one choke point) · **Supabase Postgres**
-(conversations, the guarded stage machine, masked views the console reads through the API)
+Stores: **Postgres** (conversations, the guarded stage machine, masked views the console
+reads through the API) · a **vector store** (tenant-filtered at one choke point):
+`VECTOR_STORE=pgvector` keeps the vectors in the same Postgres, `qdrant` in Qdrant. The
+public demo is set up for pgvector on Neon; the same tests run against both stores
 · **Upstash Redis** (`hf:` rate limits, demo-budget counters). Models: **LangChain +
 LangGraph** — provider construction lives in exactly one file
 (`backend/llm/factory.py`), every agent calls through one gateway
@@ -162,10 +164,10 @@ pip install --require-hashes -r requirements-dev.lock
 cp .env.example .env          # fill in the blanks — see the comment on every var
 
 uvicorn backend.main:app --reload      # → http://localhost:8000/health
-pytest                                 # vector search runs on a real in-memory Qdrant; other services are mocked
+pytest                                 # with TEST_DATABASE_URL set, vector search also runs on a real Postgres
 ruff check .
 
-python -m backend.scripts.create_collection            # idempotent Qdrant setup
+python -m backend.scripts.create_collection            # idempotent vector store setup
 SUPABASE_DB_URL=... scripts/apply-sql.sh --assert       # schema + views + RLS + assertions
 
 cd widget && npm install && npm run dev      # chat widget, Vite dev server

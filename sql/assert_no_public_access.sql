@@ -18,7 +18,7 @@ begin
     foreach relation in array array[
       'v_conversations', 'v_funnel', 'v_gaps', 'v_events', 'v_gap_clusters',
       'tenants', 'sources', 'conversations', 'messages', 'escalations', 'events',
-      'users', 'premium_leads', 'gap_clusters', 'assert_future_table'
+      'users', 'premium_leads', 'gap_clusters', 'chunks', 'assert_future_table'
     ] loop
       if has_table_privilege(role_name, relation, 'select, insert, update, delete') then
         raise exception 'ASSERT FAIL: % still has access to %', role_name, relation;
