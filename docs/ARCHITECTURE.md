@@ -397,6 +397,10 @@ revokes `anon`/`authenticated` on all views and tables, makes the views
 `security_invoker`, and stops default privileges from granting future tables.
 `sql/assert_no_public_access.sql` proves it.
 
+**Deflection rate** (`v_funnel`, redefined in `sql/010`; the portal calls it "Handled by
+AI"): chats with at least one AI reply that were never handed to a person, divided by all
+chats. It does not prove that the visitor was satisfied.
+
 ### 5.6 Support ethics & safety (README-visible, non-negotiable — v1 §5.4 + BYOK honesty)
 
 Grounded-only answers; escalates instead of guessing; sensitive topics reach a human; the

@@ -195,7 +195,7 @@ Open **`http://localhost:3000`**. Walk the whole product:
 6. **Console** (`/app/inbox`) — the refund-escalation conversation from step 6 (and any
    new ones) shows up here. Claim it, type a reply, send it — then flip back to the
    widget tab and watch the reply arrive live.
-7. **Analytics / Gap Report** (`/app/analytics`) — deflection rate, volume, and the
+7. **Analytics / Gap Report** (`/app/analytics`) — "Handled by AI" (the deflection rate), volume, and the
    themed "questions your docs don't answer" report (needs a few escalations first to
    have something to cluster — run `python -m backend.scripts.cluster_gaps` after a few
    escalations to populate it).

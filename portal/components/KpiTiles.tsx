@@ -12,10 +12,12 @@ function StatTile({
   icon: Icon,
   label,
   value,
+  hint,
 }: {
   icon: typeof Clock
   label: string
   value: string
+  hint?: string
 }) {
   return (
     <Glass className="flex flex-col gap-2 rounded-2xl p-4">
@@ -24,6 +26,7 @@ function StatTile({
       </span>
       <p className="text-2xl font-bold leading-none">{value}</p>
       <p className="text-xs text-foreground-muted">{label}</p>
+      {hint && <p className="text-xs text-foreground-muted">{hint}</p>}
     </Glass>
   )
 }
@@ -36,7 +39,8 @@ export function KpiTiles({ total, deflectionPct, escalated, avgFirstResponseMinu
       <StatTile icon={MessagesSquare} label="Conversations" value={total.toLocaleString()} />
       <StatTile
         icon={TrendingUp}
-        label="Deflection rate"
+        label="Handled by AI"
+        hint="Chats that did not need a person"
         value={deflectionPct === null ? '—' : `${deflectionPct.toFixed(0)}%`}
       />
       <StatTile icon={UserRound} label="Escalations" value={escalated.toLocaleString()} />
