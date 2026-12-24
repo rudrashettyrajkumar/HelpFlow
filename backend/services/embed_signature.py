@@ -34,10 +34,10 @@ from backend.services import demo_budget
 from backend.utils import supabase_client
 from backend.utils.config import get_settings
 from backend.utils.redis_client import get_redis, hf_key
+from backend.utils.vector_store import EMBED_DIM
 
 _log = logging.getLogger("helpflow.embed_signature")
 
-EMBED_DIM = 768
 # OpenAI-compatible bases per embedding provider (not secrets; keys come from
 # the request or config).
 _BASES: dict[str, str] = {

@@ -88,7 +88,7 @@ def _patches(*, qdrant, embed_mock, supabase_source_ids=None):
             )
         )
         stack.enter_context(patch.object(ingest_service, "_insert_source_row", fake_insert))
-        stack.enter_context(patch.object(ingest_service, "get_qdrant", return_value=qdrant))
+        stack.enter_context(patch("backend.utils.vector_store.get_qdrant", return_value=qdrant))
         stack.enter_context(patch.object(ingest_service.embed_signature, "embed", embed_mock))
         stack.enter_context(patch.object(ingest_service, "_mark_ready", AsyncMock()))
         stack.enter_context(patch.object(ingest_service, "_mark_error", AsyncMock()))
@@ -184,7 +184,7 @@ async def test_extraction_failure_on_one_page_does_not_abort_the_crawl():
             "_insert_source_row",
             AsyncMock(side_effect=lambda t, u: str(uuid.uuid4())),
         ),
-        patch.object(ingest_service, "get_qdrant", return_value=qdrant),
+        patch("backend.utils.vector_store.get_qdrant", return_value=qdrant),
         patch("backend.services.embed_signature.embed", embed_mock),
         patch.object(ingest_service, "_mark_ready", AsyncMock()) as mark_ready,
         patch.object(ingest_service, "_mark_error", AsyncMock()) as mark_error,
@@ -202,7 +202,7 @@ async def test_no_crawlable_pages_emits_error_without_touching_qdrant():
 
     with (
         patch.object(ingest_service, "discover", AsyncMock(return_value=[])),
-        patch.object(ingest_service, "get_qdrant", return_value=qdrant),
+        patch("backend.utils.vector_store.get_qdrant", return_value=qdrant),
     ):
         events = await _collect(ingest_service.run_ingestion(tenant_id=_TENANT_ID, url="https://example.com/"))
 

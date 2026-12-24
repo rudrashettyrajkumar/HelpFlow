@@ -51,7 +51,7 @@ async def qdrant():
             _record(_SHIPPING, "tenant-b", "B ships in 9 days", "https://b.example/ship"),
         ],
     )
-    with patch("backend.agents.retrieval_agent.get_qdrant", return_value=client):
+    with patch("backend.utils.vector_store.get_qdrant", return_value=client):
         yield client
     await client.close()
 

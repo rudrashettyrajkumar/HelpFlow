@@ -48,7 +48,7 @@ async def _lifespan(_app: FastAPI):
     try:
         await ensure_collection()
     except Exception as exc:  # noqa: BLE001 — collection setup is not a boot gate
-        _log.warning("qdrant collection setup failed", extra={"reason": repr(exc)})
+        _log.warning("vector store setup failed", extra={"reason": repr(exc)})
     # Preload + validate the prompt files once so a missing/empty prompt surfaces
     # at boot, not mid-conversation (cached thereafter).
     try:

@@ -99,7 +99,7 @@ def test_delete_happy_path_purges_qdrant_and_the_row(client, _auth):
 
     with (
         patch("backend.api.workspaces.trials.is_owner", AsyncMock(return_value=True)),
-        patch("backend.api.workspaces.get_qdrant", return_value=fake_qdrant),
+        patch("backend.utils.vector_store.get_qdrant", return_value=fake_qdrant),
         patch("backend.api.workspaces.supabase_client.execute", fake_execute),
     ):
         resp = client.delete("/api/workspaces/tenant-1", headers=_auth)

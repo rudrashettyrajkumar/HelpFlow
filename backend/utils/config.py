@@ -12,21 +12,20 @@ sensitive-intent set, the admin/handoff tokens, and the per-widget rate limits.
 
 import logging
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _log = logging.getLogger("helpflow.config")
 
-# Keys that MUST be present before prod traffic. The LLM gateways, all three
-# data stores (vectors, Postgres, cache), and the admin secret are load-bearing: a
-# prod box that can neither reach a model, persist a conversation nor rate-limit
-# is broken. n8n is optional; its secret is required once its URL is set.
+# Keys that MUST be present before prod traffic. The LLM gateways, the data stores
+# (Postgres, cache, and Qdrant if it holds the vectors), and the admin secret are
+# load-bearing: a prod box that can neither reach a model, persist a conversation nor
+# rate-limit is broken. n8n is optional; its secret is required once its URL is set.
 REQUIRED_IN_PROD: tuple[str, ...] = (
     "OPENROUTER_API_KEY",
     "GROQ_API_KEY",
-    "QDRANT_URL",
-    "QDRANT_API_KEY",
     "SUPABASE_DB_URL",
     "UPSTASH_URL",
     "UPSTASH_TOKEN",
@@ -80,7 +79,10 @@ class Settings(BaseSettings):
     RERANK_ENABLED: bool = True
     RERANK_CACHE_DIR: str = "/tmp"  # the image ships the model here (Dockerfile)
 
-    # --- Vectors (Qdrant) -----------------------------------------------
+    # --- Vectors ----------------------------------------------------------
+    # "qdrant", or "pgvector" to keep them in the Postgres database below
+    # (utils/vector_store.py). Changing it needs a re-crawl.
+    VECTOR_STORE: Literal["qdrant", "pgvector"] = "qdrant"
     QDRANT_URL: str | None = None
     QDRANT_API_KEY: str | None = None
     QDRANT_COLLECTION: str = "helpflow_chunks"
@@ -196,7 +198,11 @@ class Settings(BaseSettings):
             _log.warning(
                 "CLIENT_IP_HEADER is not set: behind a proxy, all visitors share one rate limit."
             )
-        required = REQUIRED_IN_PROD + (("HANDOFF_TOKEN",) if self.N8N_HANDOFF_URL else ())
+        required = REQUIRED_IN_PROD
+        if self.N8N_HANDOFF_URL:
+            required += ("HANDOFF_TOKEN",)
+        if self.VECTOR_STORE == "qdrant":
+            required += ("QDRANT_URL", "QDRANT_API_KEY")
         missing = [k for k in required if not getattr(self, k)]
         if not missing:
             return self

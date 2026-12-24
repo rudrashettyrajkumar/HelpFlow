@@ -224,7 +224,7 @@ async def delete_source(
     source_id: str, tenant_id: str = Depends(require_admin_tenant)
 ) -> dict:
     source = await _load_owned_source(source_id, tenant_id)
-    await delete_source_points(get_settings().QDRANT_COLLECTION, [source["id"]])
+    await delete_source_points([source["id"]])
     await supabase_client.execute("DELETE FROM sources WHERE id = $1", source["id"])
     # Releases the tenant's embed-space pin once they have no `ready` sources
     # left (spec E4 Req 7, ARCHITECTURE §4.5) — best-effort, never blocks the delete.

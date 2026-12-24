@@ -15,8 +15,9 @@ command exists, it's given verbatim.
 
 This replaces sections 0, 1, 6 and 10 when Railway, Supabase and n8n are not used.
 
-1. **Neon**: create a project in Singapore, next to the Render service. Copy the connection string with
-   connection pooling off.
+1. **Neon**: create a project in Singapore, next to the Render service. Copy the connection
+   string with connection pooling off. It also holds the vectors (`VECTOR_STORE=pgvector`),
+   because Qdrant Cloud asked for a payment card in December 2026.
 2. **Render**: `render.yaml` lists every variable of the `helpflow-api` service. If you make
    the service by hand instead of from the Blueprint, copy the values from that file, and set
    the health check path to `/livez`.

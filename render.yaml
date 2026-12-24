@@ -16,18 +16,14 @@ services:
         value: "CF-Connecting-IP"  # Cloudflare, in front of Render, sets it and rejects forged ones
       - key: DB_ACQUIRE_TIMEOUT_S
         value: "15"  # a sleeping Neon database needs a moment
-      - key: QDRANT_TIMEOUT_S
-        value: "5"
+      - key: VECTOR_STORE
+        value: "pgvector"  # the vectors are in the Neon database too; Qdrant Cloud asks for a card
       - key: JWT_SECRET
         generateValue: true
       - key: ADMIN_TOKEN
         generateValue: true
       - key: SUPABASE_DB_URL
         sync: false  # Neon: the direct connection string (host without -pooler)
-      - key: QDRANT_URL
-        sync: false
-      - key: QDRANT_API_KEY
-        sync: false
       - key: UPSTASH_URL
         sync: false  # the REST URL
       - key: UPSTASH_TOKEN

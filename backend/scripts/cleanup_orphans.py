@@ -1,7 +1,7 @@
 """Qdrant orphan-chunk cleanup + keepalive (spec E10 Req 1/9, ARCHITECTURE §9).
 
-Two jobs in one script because both are "touch every store once a day" and
-share the same connections:
+Only for VECTOR_STORE=qdrant. Two jobs in one script because both are "touch every
+store once a day" and share the same connections:
 
 1. **Keepalive** — Qdrant Cloud free clusters and Supabase free projects both
    pause after a period of inactivity; a cheap daily reachability probe
@@ -35,43 +35,18 @@ import logging
 
 from backend.utils import supabase_client
 from backend.utils.config import get_settings
-from backend.utils.qdrant_client import get_qdrant
+from backend.utils.vector_store import get_vector_store
 
 logging.basicConfig(level=logging.INFO)
 _log = logging.getLogger("helpflow.cleanup_orphans")
 
-_SCROLL_BATCH = 512
-
 
 async def keepalive() -> None:
     """Cheap reachability pings — the whole point is traffic, not the result."""
-    await asyncio.wait_for(get_qdrant().get_collections(), timeout=get_settings().QDRANT_TIMEOUT_S)
+    await asyncio.wait_for(get_vector_store().ping(), timeout=get_settings().QDRANT_TIMEOUT_S)
     _log.info("qdrant keepalive ok")
     await asyncio.wait_for(supabase_client.ping(), timeout=get_settings().DB_ACQUIRE_TIMEOUT_S)
     _log.info("supabase keepalive ok")
-
-
-async def _all_source_ids_in_qdrant(collection: str) -> set[str]:
-    """Scroll the whole collection collecting distinct `source_id` payload
-    values. Payload-only (no vectors) keeps this cheap even at scale."""
-    client = get_qdrant()
-    seen: set[str] = set()
-    offset = None
-    while True:
-        points, offset = await client.scroll(
-            collection_name=collection,
-            limit=_SCROLL_BATCH,
-            offset=offset,
-            with_payload=["source_id"],
-            with_vectors=False,
-        )
-        for p in points:
-            sid = (p.payload or {}).get("source_id")
-            if sid:
-                seen.add(str(sid))
-        if offset is None:
-            break
-    return seen
 
 
 async def _valid_source_ids() -> set[str]:
@@ -79,26 +54,11 @@ async def _valid_source_ids() -> set[str]:
     return {str(r["id"]) for r in rows}
 
 
-async def _delete_orphans(collection: str, orphan_source_ids: set[str]) -> None:
-    from qdrant_client import models
-
-    await get_qdrant().delete(
-        collection_name=collection,
-        points_selector=models.Filter(
-            must=[
-                models.FieldCondition(
-                    key="source_id", match=models.MatchAny(any=sorted(orphan_source_ids))
-                )
-            ]
-        ),
-    )
-
-
 async def cleanup(dry_run: bool = False) -> int:
     """Returns the number of orphaned `source_id`s found (and, unless
     `dry_run`, deleted)."""
-    collection = get_settings().QDRANT_COLLECTION
-    present = await _all_source_ids_in_qdrant(collection)
+    store = get_vector_store()
+    present = await store.source_ids()
     valid = await _valid_source_ids()
     orphans = present - valid
 
@@ -114,12 +74,15 @@ async def cleanup(dry_run: bool = False) -> int:
         _log.info("--dry-run: not deleting")
         return len(orphans)
 
-    await _delete_orphans(collection, orphans)
+    await store.delete_sources(sorted(orphans))
     _log.info("deleted orphan points", extra={"orphan_source_ids": sorted(orphans)})
     return len(orphans)
 
 
 async def main(dry_run: bool) -> None:
+    if get_settings().VECTOR_STORE == "pgvector":
+        _log.info("nothing to do: Postgres deletes the vectors with their source")
+        return
     await keepalive()
     orphan_count = await cleanup(dry_run=dry_run)
     await supabase_client.close_pool()

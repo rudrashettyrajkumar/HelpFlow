@@ -1,8 +1,11 @@
 name: keepalive
 
+# Only for VECTOR_STORE=qdrant: runs when the repository variable VECTOR_STORE is
+# `qdrant`. The public demo keeps its vectors in Postgres (pgvector) and needs neither
+# the keepalive nor the cleanup.
+#
 # Daily: keeps the free Qdrant cluster alive (suspended after a week without use,
-# deleted about three weeks later) and deletes orphaned vectors. DocChat shares the
-# cluster. It does not call the API server on purpose: waking it every day would
+# deleted about three weeks later) and deletes orphaned vectors. It does not call the API server on purpose: waking it every day would
 # spend the free hosting hours that all projects share.
 #
 # GitHub disables scheduled workflows in a public repository after 60 days without
@@ -17,6 +20,7 @@ on:
 
 jobs:
   keepalive:
+    if: vars.VECTOR_STORE == 'qdrant'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -331,6 +331,10 @@ WhatsApp dedup, demo budget counters, embed-space pins. No business state in Red
 
 ### 5.1 Qdrant — one collection, tenant-filtered (as built in E1/E2, unchanged)
 
+> Since December 2026 the store is chosen by `VECTOR_STORE`. The public demo uses
+> `pgvector`: the same fields as columns of the table `chunks` (`sql/008_chunks.sql`), in the
+> same database as the rest. Code: `backend/utils/vector_store.py`.
+
 Collection `helpflow_chunks` (768 dims, cosine); payload `tenant_id` (indexed, MANDATORY
 filter at the single retrieval choke point, tested), `source_id` (indexed), `source_url`,
 `page_title`, `chunk_index`, `text`, `created_at`.
@@ -452,7 +456,7 @@ GET    /chat/subscribe                ?conversation_id → SSE: message | status
 GET    /conversations · GET /conversations/{id}/messages
 POST   /conversations/{id}/reply|claim|resolve|handback     (guarded transitions)
 
-GET    /health                        → {status, qdrant, supabase, redis, llm}
+GET    /health                        → {status, vectors, supabase, redis, llm}
 ```
 
 ### 7.2 n8n webhooks (Railway URL; header-token auth in-workflow, LeadFlow discipline)

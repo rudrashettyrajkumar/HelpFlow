@@ -39,7 +39,7 @@ async def test_every_search_call_carries_the_tenant_filter():
 
     with (
         patch("backend.agents.retrieval_agent.embed", AsyncMock(return_value=[[0.1] * 768])),
-        patch("backend.agents.retrieval_agent.get_qdrant", return_value=fake_qdrant),
+        patch("backend.utils.vector_store.get_qdrant", return_value=fake_qdrant),
     ):
         result = await retrieve(["hello"], "tenant-a")
 
@@ -47,7 +47,7 @@ async def test_every_search_call_carries_the_tenant_filter():
     must = captured_filters[0].must
     assert len(must) == 1
     assert must[0].key == "tenant_id"
-    assert must[0].match.value == "tenant-a"
+    assert must[0].match.any == ["tenant-a"]
     assert result.chunks[0].source_url == "https://a.example/x"
 
 
@@ -62,14 +62,14 @@ async def test_cross_tenant_isolation_tenant_a_cannot_see_tenant_b_chunks():
     }
 
     async def fake_query_points(*, collection_name, query, query_filter, limit, with_payload):
-        tenant_id = query_filter.must[0].match.value
+        (tenant_id,) = query_filter.must[0].match.any
         return _response(*points_by_tenant[tenant_id])
 
     fake_qdrant = SimpleNamespace(query_points=fake_query_points)
 
     with (
         patch("backend.agents.retrieval_agent.embed", AsyncMock(return_value=[[0.1] * 768])),
-        patch("backend.agents.retrieval_agent.get_qdrant", return_value=fake_qdrant),
+        patch("backend.utils.vector_store.get_qdrant", return_value=fake_qdrant),
     ):
         result_a = await retrieve(["question"], "tenant-a")
 
@@ -80,7 +80,7 @@ async def test_cross_tenant_isolation_tenant_a_cannot_see_tenant_b_chunks():
 
 async def test_empty_queries_degrades_to_empty_result_without_calling_qdrant():
     fake_qdrant = SimpleNamespace(query_points=AsyncMock())
-    with patch("backend.agents.retrieval_agent.get_qdrant", return_value=fake_qdrant):
+    with patch("backend.utils.vector_store.get_qdrant", return_value=fake_qdrant):
         result = await retrieve([], "tenant-a")
     assert result.chunks == []
     assert result.low_relevance is True
@@ -103,7 +103,7 @@ async def test_all_searches_failing_degrades_to_low_relevance_empty_result():
     fake_qdrant = SimpleNamespace(query_points=failing_query_points)
     with (
         patch("backend.agents.retrieval_agent.embed", AsyncMock(return_value=[[0.1] * 768])),
-        patch("backend.agents.retrieval_agent.get_qdrant", return_value=fake_qdrant),
+        patch("backend.utils.vector_store.get_qdrant", return_value=fake_qdrant),
     ):
         result = await retrieve(["hello"], "tenant-a")
     assert result.chunks == []
@@ -117,7 +117,7 @@ async def test_best_score_below_threshold_flags_low_relevance():
     fake_qdrant = SimpleNamespace(query_points=fake_query_points)
     with (
         patch("backend.agents.retrieval_agent.embed", AsyncMock(return_value=[[0.1] * 768])),
-        patch("backend.agents.retrieval_agent.get_qdrant", return_value=fake_qdrant),
+        patch("backend.utils.vector_store.get_qdrant", return_value=fake_qdrant),
     ):
         result = await retrieve(["hello"], "tenant-a")
     assert result.low_relevance is True

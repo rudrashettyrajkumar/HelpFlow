@@ -18,7 +18,6 @@ import logging
 from backend.ingestion.ingest_service import delete_source_points, run_ingestion
 from backend.scripts.create_collection import ensure_collection
 from backend.utils import supabase_client
-from backend.utils.config import get_settings
 
 logging.basicConfig(level=logging.INFO)
 _log = logging.getLogger("helpflow.seed_demo_tenant")
@@ -43,7 +42,7 @@ async def _upsert_tenant(name: str, website_url: str) -> None:
 
 
 async def _delete_sources(source_ids: list[str]) -> None:
-    await delete_source_points(get_settings().QDRANT_COLLECTION, source_ids)
+    await delete_source_points(source_ids)
     await supabase_client.execute("DELETE FROM sources WHERE id = ANY($1::uuid[])", source_ids)
 
 

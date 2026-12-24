@@ -5,7 +5,7 @@ import pytest
 from backend.utils.config import REQUIRED_IN_PROD, Settings
 from backend.utils.supabase_client import clean_dsn
 
-_PROD = {"ENV": "prod", **dict.fromkeys(REQUIRED_IN_PROD, "x")}
+_PROD = {"ENV": "prod", "VECTOR_STORE": "pgvector", **dict.fromkeys(REQUIRED_IN_PROD, "x")}
 
 
 def test_prod_starts_without_n8n(monkeypatch):
@@ -17,6 +17,13 @@ def test_the_handoff_secret_is_required_once_n8n_is_configured(monkeypatch):
     monkeypatch.delenv("HANDOFF_TOKEN", raising=False)
     with pytest.raises(ValueError, match="HANDOFF_TOKEN"):
         Settings(_env_file=None, N8N_HANDOFF_URL="https://n8n.example", **_PROD)
+
+
+def test_qdrant_settings_are_required_only_when_qdrant_is_used(monkeypatch):
+    monkeypatch.delenv("QDRANT_URL")
+    Settings(_env_file=None, **_PROD)
+    with pytest.raises(ValueError, match="QDRANT_URL"):
+        Settings(_env_file=None, **{**_PROD, "VECTOR_STORE": "qdrant"})
 
 
 @pytest.mark.parametrize(

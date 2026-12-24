@@ -3,8 +3,8 @@ name: setup-database
 # Manual. Applies sql/ to the database, checks that no browser role can read it, and
 # loads the invented shop into the demo tenant. Safe to run again.
 #
-# Repository secrets: SUPABASE_DB_URL (Neon: the direct string), QDRANT_URL,
-# QDRANT_API_KEY, UPSTASH_URL, UPSTASH_TOKEN, OPENROUTER_API_KEY (embeddings).
+# Repository secrets: SUPABASE_DB_URL (Neon: the direct string), UPSTASH_URL,
+# UPSTASH_TOKEN, OPENROUTER_API_KEY (embeddings).
 # Repository variable: WIDGET_URL, for example https://helpflow-widget.pages.dev
 
 on:
@@ -37,9 +37,7 @@ jobs:
       - name: Load the demo shop
         if: inputs.seed_demo
         env:
-          QDRANT_URL: ${{ secrets.QDRANT_URL }}
-          QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
-          QDRANT_TIMEOUT_S: "15"
+          VECTOR_STORE: pgvector
           DB_ACQUIRE_TIMEOUT_S: "15"
           UPSTASH_URL: ${{ secrets.UPSTASH_URL }}
           UPSTASH_TOKEN: ${{ secrets.UPSTASH_TOKEN }}

@@ -2,7 +2,7 @@ import { ArrowRight, Bell, Bot, Database, MessageSquareText, Workflow } from 'lu
 
 const STEPS = [
   { icon: Database, label: 'Your website', detail: 'crawled & chunked' },
-  { icon: Bot, label: 'Qdrant + LangGraph', detail: 'grounded, cited answers' },
+  { icon: Bot, label: 'pgvector + LangGraph', detail: 'grounded, cited answers' },
   { icon: MessageSquareText, label: 'Chat widget', detail: 'streams to your visitor' },
   { icon: Workflow, label: 'n8n', detail: "when the AI doesn't know" },
   { icon: Bell, label: 'Slack / Gmail', detail: 'a human takes over' },

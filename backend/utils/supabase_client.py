@@ -22,6 +22,7 @@ without a database (they mock this module).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -98,6 +99,13 @@ async def execute(query: str, *args: Any) -> str:
     pool = await get_pool()
     async with pool.acquire() as conn:
         return await conn.execute(query, *args)
+
+
+async def executemany(query: str, rows: Sequence[Sequence[Any]]) -> None:
+    """Run one write per row, all or nothing (asyncpg wraps them in a transaction)."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.executemany(query, rows)
 
 
 async def ping() -> bool:

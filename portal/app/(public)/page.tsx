@@ -8,7 +8,7 @@ import { TierCard } from '@/components/TierCard'
 import { WidgetEmbed } from '@/components/WidgetEmbed'
 import { DEMO_TENANT_WIDGET_KEY, RAJ, WIDGET_URL } from '@/lib/config'
 
-const TECH_CHIPS = ['LangChain', 'LangGraph', 'FastAPI', 'n8n', 'Qdrant', 'Postgres']
+const TECH_CHIPS = ['LangChain', 'LangGraph', 'FastAPI', 'n8n', 'Postgres + pgvector']
 
 export default function LandingPage() {
   return (

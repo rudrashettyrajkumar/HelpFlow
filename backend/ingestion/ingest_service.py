@@ -9,14 +9,14 @@ response has already committed to `text/event-stream`, so the only way left
 to report a failure is a terminal `{"stage": "error", ...}` event.
 
 Unlike DocChat (one `doc_id` per upload), HelpFlow's crawl unit is the PAGE —
-one `sources` row and one Qdrant `source_id` per URL (ARCHITECTURE §5.2). So:
+one `sources` row and one vector-store `source_id` per URL (ARCHITECTURE §5.2). So:
   * fetch+extract+chunk run PER PAGE, concurrency-limited by a semaphore
     (spec Req 3, default 5);
   * embedding batches across ALL of this crawl's chunks together (spec Req 5:
     "batches of 100"), because that's what actually amortizes the embedding
     gateway's per-request overhead;
   * a rollback therefore targets every `source_id` touched by this crawl, via
-    a `MatchAny` Qdrant filter (there is no `crawl_id` field in the §5.1
+    a filter on all their ids (there is no `crawl_id` field in the §5.1
     payload to filter on directly) — every one of those `sources` rows is also
     flipped to `status='error'` so nothing is left stuck at `'crawling'`.
 """
@@ -40,7 +40,7 @@ from backend.services.demo_budget import DemoBudgetExceeded
 from backend.services.embed_signature import EmbeddingError
 from backend.utils import supabase_client
 from backend.utils.config import get_settings
-from backend.utils.qdrant_client import get_qdrant
+from backend.utils.vector_store import Point, get_vector_store
 
 _DEMO_EXHAUSTED_DETAIL = (
     "HelpFlow's demo runs on shared free-tier keys and today's shared embedding "
@@ -84,26 +84,15 @@ def _payload(chunk: Chunk, *, tenant_id: str, source_id: str, created_at: float)
     }
 
 
-async def delete_source_points(collection: str, source_ids: list[str]) -> None:
+async def delete_source_points(source_ids: list[str]) -> None:
     """Remove every point for the given `source_id`s (spec Req 5 rollback,
-    spec Req 7 refresh/delete). Best-effort: a second failure here (Qdrant
-    itself unreachable) must not propagate — the caller still needs to yield
+    spec Req 7 refresh/delete). Best-effort: a second failure here (the
+    vector store unreachable) must not propagate — the caller still needs to yield
     its own terminal event (errors degrade, never break)."""
-    from qdrant_client import models
-
     if not source_ids:
         return
     try:
-        await get_qdrant().delete(
-            collection_name=collection,
-            points_selector=models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="source_id", match=models.MatchAny(any=source_ids)
-                    )
-                ]
-            ),
-        )
+        await get_vector_store().delete_sources(source_ids)
     except Exception as exc:  # noqa: BLE001 — rollback is best-effort, never re-raises
         _log.warning(
             "rollback delete failed; some points may be orphaned",
@@ -200,7 +189,6 @@ async def run_ingestion(
     full success, pin the tenant to whatever selection it used.
     """
     settings = get_settings()
-    collection = settings.QDRANT_COLLECTION
     cap = max_pages if max_pages is not None else settings.MAX_PAGES
     selection = embed_signature.request_selection(cfg)
     is_demo = embed_signature.is_demo_embed(cfg)
@@ -250,7 +238,7 @@ async def run_ingestion(
             _log.info(
                 "demo embed budget exhausted; rolling back crawl", extra={"tenant_id": tenant_id}
             )
-            await delete_source_points(collection, list(touched_source_ids))
+            await delete_source_points(list(touched_source_ids))
             await _abort_crawl(
                 [r.source_id for r in ok_results], reason="demo embed budget exhausted"
             )
@@ -262,7 +250,7 @@ async def run_ingestion(
                     texts, selection, is_demo=is_demo
                 )  # one retry, spec Req 5
             except DemoBudgetExceeded:
-                await delete_source_points(collection, list(touched_source_ids))
+                await delete_source_points(list(touched_source_ids))
                 await _abort_crawl(
                     [r.source_id for r in ok_results], reason="demo embed budget exhausted"
                 )
@@ -272,17 +260,15 @@ async def run_ingestion(
                 _log.warning(
                     "embedding failed twice; rolling back crawl", extra={"tenant_id": tenant_id}
                 )
-                await delete_source_points(collection, list(touched_source_ids))
+                await delete_source_points(list(touched_source_ids))
                 await _abort_crawl(
                     [r.source_id for r in ok_results], reason=f"embedding failed: {exc}"
                 )
                 yield {"stage": "error", "detail": f"Embedding failed: {exc}"}
                 return
 
-        from qdrant_client import models
-
         points = [
-            models.PointStruct(
+            Point(
                 id=_point_id(page.source_id, chunk.chunk_index),
                 vector=vector,
                 payload=_payload(
@@ -293,10 +279,10 @@ async def run_ingestion(
         ]
 
         try:
-            await get_qdrant().upsert(collection_name=collection, points=points)
+            await get_vector_store().upsert(points)
         except Exception as exc:  # noqa: BLE001 — any upsert failure must roll back cleanly
             _log.warning("upsert failed; rolling back crawl", extra={"tenant_id": tenant_id})
-            await delete_source_points(collection, list(touched_source_ids))
+            await delete_source_points(list(touched_source_ids))
             await _abort_crawl(
                 [r.source_id for r in ok_results], reason=f"storage failed: {exc}"
             )
@@ -329,7 +315,7 @@ async def run_ingestion(
 async def run_refresh(
     *, tenant_id: str, source_id: str, url: str, cfg: RunConfig = DEFAULT
 ) -> dict[str, Any]:
-    """Re-crawl a single already-known source: delete its Qdrant points, then
+    """Re-crawl a single already-known source: delete its chunks, then
     re-fetch/extract/chunk/embed/upsert just that one URL (spec Req 7).
 
     Synchronous (no SSE) — a single page is fast enough that a plain JSON
@@ -339,10 +325,7 @@ async def run_refresh(
     request currently has selected — a refresh must never silently create a
     second embedding space for one source.
     """
-    settings = get_settings()
-    collection = settings.QDRANT_COLLECTION
-
-    await delete_source_points(collection, [source_id])
+    await delete_source_points([source_id])
 
     result = await extract_page(url)
     if result is None:
@@ -373,10 +356,8 @@ async def run_refresh(
             await _mark_error(source_id, error=f"embedding failed: {exc}")
             return {"status": "error", "detail": str(exc)}
 
-    from qdrant_client import models
-
     points = [
-        models.PointStruct(
+        Point(
             id=_point_id(source_id, chunk.chunk_index),
             vector=vector,
             payload=_payload(
@@ -386,7 +367,7 @@ async def run_refresh(
         for chunk, vector in zip(chunks, vectors, strict=True)
     ]
     try:
-        await get_qdrant().upsert(collection_name=collection, points=points)
+        await get_vector_store().upsert(points)
     except Exception as exc:  # noqa: BLE001 — a failed re-ingest must not corrupt the row
         await _mark_error(source_id, error=f"storage failed: {exc}")
         return {"status": "error", "detail": str(exc)}

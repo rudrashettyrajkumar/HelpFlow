@@ -15,12 +15,12 @@ Time estimate: ~20 minutes, most of it waiting on free-tier signups.
 
 ---
 
-## 1. Create four free accounts (no credit card on any of them)
+## 1. Create the free accounts
 
 | Service | What it's for | Sign up |
 |---|---|---|
 | **Neon** | Postgres — conversations, users, escalations | https://neon.com |
-| **Qdrant Cloud** | Vector store — the crawled site's content | https://cloud.qdrant.io |
+| **Qdrant Cloud** (optional) | Vector store, instead of pgvector in Neon | https://cloud.qdrant.io |
 | **Upstash** | Redis — rate limits, demo budget counters | https://upstash.com |
 | **Groq** | Free-tier chat model for demo mode | https://console.groq.com |
 | **OpenRouter** | Free-tier fallback + embeddings | https://openrouter.ai |
@@ -30,8 +30,10 @@ For each:
 1. **Neon** → New project → Connect → turn **Connection pooling off** → copy the
    connection string (`SUPABASE_DB_URL`; the name dates from Supabase). Supabase also
    works: use its **Session pooler** string. Browsers never talk to the database.
-2. **Qdrant Cloud** → Create cluster (free tier, any region) → copy the cluster URL
-   (`QDRANT_URL`) and API key (`QDRANT_API_KEY`).
+2. **Vector store**: set `VECTOR_STORE=pgvector` to keep the vectors in the same Postgres
+   database; nothing else is needed. For Qdrant, set `VECTOR_STORE=qdrant` and copy a
+   cluster's URL (`QDRANT_URL`) and API key (`QDRANT_API_KEY`). Qdrant Cloud asked for a
+   payment card in December 2026, even for its free cluster.
 3. **Upstash** → Create Redis database → REST API tab → copy `UPSTASH_REDIS_REST_URL`
    (→ `UPSTASH_URL`) and `UPSTASH_REDIS_REST_TOKEN` (→ `UPSTASH_TOKEN`).
 4. **Groq** → API Keys → Create → copy it (`GROQ_API_KEY`).
@@ -63,8 +65,7 @@ FRONTEND_ORIGIN=*
 OPENROUTER_API_KEY=<from step 1>
 GROQ_API_KEY=<from step 1>
 
-QDRANT_URL=<from step 1>
-QDRANT_API_KEY=<from step 1>
+VECTOR_STORE=pgvector
 
 SUPABASE_DB_URL=<connection string, from step 1>
 
@@ -100,8 +101,8 @@ python -m backend.scripts.create_collection
 
 The first command applies all migrations and runs the assertion scripts (schema
 shape, RLS, users/trials, events idempotency) — expect `== done ==` with no errors. The
-second idempotently creates the `helpflow_chunks` Qdrant collection with its payload
-indexes.
+second checks the vector store; with Qdrant, it creates the `helpflow_chunks` collection
+and its payload indexes.
 
 ---
 
@@ -133,7 +134,7 @@ uvicorn backend.main:app --reload
 ```
 
 Confirm it's healthy: open http://localhost:8000/health — expect
-`{"status": "ok", "qdrant": "ok", "supabase": "ok", "redis": "ok", "llm": "ok"}`. If
+`{"status": "ok", "vectors": "ok", "supabase": "ok", "redis": "ok", "llm": "ok"}`. If
 anything shows `"down"`, recheck that credential in `.env` before moving on.
 
 ---
