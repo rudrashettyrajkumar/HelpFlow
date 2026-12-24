@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CircleUserRound, HandHelping, Loader2, UserCheck } from 'lucide-react'
 import { ReplyBox } from './ReplyBox'
 import { StageChip } from './StageChip'
@@ -32,13 +32,35 @@ export function ConversationView({ tenantId, conversation, onChanged }: Props) {
   const [actionBusy, setActionBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
+  const listRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     setMessages(null)
     setError(null)
-    fetchConversationMessages(tenantId, conversation.id)
-      .then(setMessages)
-      .catch(() => setError("Couldn't load this conversation. Try again."))
   }, [tenantId, conversation.id])
+
+  // The inbox polls the list; a newer `last_activity_at` means there is a new message to show.
+  useEffect(() => {
+    let stale = false
+    fetchConversationMessages(tenantId, conversation.id)
+      .then((rows) => {
+        if (stale) return
+        setMessages(rows)
+        setError(null)
+      })
+      .catch(() => {
+        if (!stale) setError("Couldn't load this conversation. Try again.")
+      })
+    return () => {
+      stale = true
+    }
+  }, [tenantId, conversation.id, conversation.last_activity_at])
+
+  const messageCount = messages?.length
+  useEffect(() => {
+    const list = listRef.current
+    if (list) list.scrollTop = list.scrollHeight
+  }, [messageCount])
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setActionBusy(true)
@@ -116,7 +138,7 @@ export function ConversationView({ tenantId, conversation, onChanged }: Props) {
         </p>
       )}
 
-      <div className="flex-1 space-y-3 overflow-y-auto p-4">
+      <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto p-4">
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!messages && !error && (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-foreground-muted">
