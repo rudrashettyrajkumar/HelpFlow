@@ -115,6 +115,7 @@ async def test_happy_path_progress_event_sequence():
     payload = first_call_points[0].payload
     assert set(payload) == {
         "tenant_id", "source_id", "source_url", "page_title", "chunk_index", "text", "created_at",
+        "embed_model",
     }
     assert payload["tenant_id"] == _TENANT_ID
     assert isinstance(payload["created_at"], float)

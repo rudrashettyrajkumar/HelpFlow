@@ -31,6 +31,7 @@ def _record(vector, tenant_id, text, url):
             "page_title": "Help",
             "chunk_index": 0,
             "text": text,
+            "embed_model": get_settings().DEMO_EMBED_MODEL,
         },
     )
 

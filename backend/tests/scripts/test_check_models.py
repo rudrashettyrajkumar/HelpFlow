@@ -8,7 +8,6 @@ def test_covers_demo_settings_fallbacks_and_the_byok_catalog():
     configured = configured_models(Settings(DEMO_FALLBACK_MODELS="openrouter/x/fallback:free"))
     assert configured[("openrouter", "x/fallback:free")] == {"DEMO_FALLBACK_MODELS"}
     assert "DEMO_ANSWERER_MODEL" in configured[("groq", "openai/gpt-oss-120b")]
-    assert "DEMO_EMBED_MODEL" in configured[("openrouter", "nvidia/nemotron-3.5-embed-1b:free")]
     assert "catalog" in configured[("openrouter", "qwen/qwen3-embedding-4b")]
 
 

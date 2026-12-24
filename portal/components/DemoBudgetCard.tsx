@@ -42,8 +42,8 @@ export function DemoBudgetCard({ selected, onSelect }: Props) {
         </span>
         {budget && (
           <span className="mt-1.5 block text-[11px] font-semibold text-foreground-muted">
-            {budget.chat.remaining}/{budget.chat.cap} chat · {budget.embed.remaining}/
-            {budget.embed.cap} embed remaining today
+            {budget.chat.remaining}/{budget.chat.cap} chat
+            {budget.embed && ` · ${budget.embed.remaining}/${budget.embed.cap} embed`} remaining today
           </span>
         )}
       </span>

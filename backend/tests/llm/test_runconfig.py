@@ -79,7 +79,7 @@ def test_embed_provider_without_an_embedder_is_rejected():
 
 def test_embed_model_omitted_defaults_to_recommended():
     cfg = from_headers({"x-embed-provider": "openrouter", "x-embed-key": "sk-or-x"})
-    assert cfg.embed.model == "nvidia/nemotron-3.5-embed-1b:free"
+    assert cfg.embed.model == "qwen/qwen3-embedding-4b"
 
 
 def test_chat_and_embed_selections_are_independent():

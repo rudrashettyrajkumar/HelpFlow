@@ -75,7 +75,10 @@ async def get_demo_budget() -> dict:
             "remaining": await demo_budget.remaining_today("chat"),
             "cap": settings.DEMO_CHAT_DAILY,
         },
-        "embed": {
+        # None: the local model has no limit.
+        "embed": None
+        if embed_signature.server_default_selection().provider == embed_signature.LOCAL
+        else {
             "remaining": await demo_budget.remaining_today("embed"),
             "cap": settings.DEMO_EMBED_DAILY,
         },

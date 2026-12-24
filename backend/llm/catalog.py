@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 ProviderId = Literal["groq", "openrouter", "openai", "anthropic", "gemini"]
 
-# Providers that can serve 768-dim embeddings through an OpenAI-compatible
+# Providers that can serve 384-dim embeddings through an OpenAI-compatible
 # `/embeddings` endpoint (Groq and Anthropic offer no embedding models).
 EMBED_PROVIDERS: tuple[str, ...] = ("openrouter", "openai", "gemini")
 
@@ -158,24 +158,14 @@ _OPENROUTER = ProviderInfo(
     ],
     embedding_models=[
         ModelInfo(
-            id="nvidia/nemotron-3.5-embed-1b:free",
-            name="Nemotron 3.5 Embed 1B (free)",
-            accuracy=3,
-            speed="fast",
-            cost="Free",
-            context="32K",
-            free=True,
-            recommended=True,
-            notes="Open weights, requested at 768 dimensions. Used by demo mode.",
-        ),
-        ModelInfo(
             id="qwen/qwen3-embedding-4b",
             name="Qwen3 Embedding 4B",
             accuracy=4,
             speed="fast",
             cost="$0.02/M tokens",
             context="32K",
-            notes="Open weights, requested at 768 dimensions. Needs credit.",
+            recommended=True,
+            notes="Open weights, requested at 384 dimensions. Needs credit.",
         ),
         ModelInfo(
             id="openai/text-embedding-3-small",
@@ -341,7 +331,7 @@ _GEMINI = ProviderInfo(
             cost="Free tier",
             context="8K",
             recommended=True,
-            notes="Google's embedder with a free-tier quota — pinned to 768 dimensions.",
+            notes="Google's embedder with a free-tier quota — pinned to 384 dimensions.",
         ),
     ],
 )

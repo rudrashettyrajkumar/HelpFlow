@@ -23,7 +23,7 @@ Time estimate: ~20 minutes, most of it waiting on free-tier signups.
 | **Qdrant Cloud** (optional) | Vector store, instead of pgvector in Neon | https://cloud.qdrant.io |
 | **Upstash** | Redis — rate limits, demo budget counters | https://upstash.com |
 | **Groq** | Free-tier chat model for demo mode | https://console.groq.com |
-| **OpenRouter** | Free-tier fallback + embeddings | https://openrouter.ai |
+| **OpenRouter** | Free-tier fallback | https://openrouter.ai |
 
 For each:
 

@@ -120,6 +120,14 @@ jobs:
           r = Ranker(cache_dir='/opt/models').rerank(R(query='shipping time', passages=[
           {'id': 1, 'text': 'We sell desks'}, {'id': 2, 'text': 'Shipping takes three days'}]));
           assert r[0]['id'] == 2, r"
+      - name: The shipped embedding model works offline and matches a question to its page
+        run: >-
+          docker run --rm --network none helpflow python -c
+          "import asyncio; from backend.utils import local_embeddings as m;
+          a, b = asyncio.run(m.embed(['We sell desks', 'Shipping takes three days'], folder='/opt/models'));
+          q, = asyncio.run(m.embed(['How long is delivery?'], folder='/opt/models', query=True));
+          dot = lambda x, y: sum(i * j for i, j in zip(x, y));
+          assert len(q) == 384 and dot(q, b) > dot(q, a) + 0.05, (dot(q, a), dot(q, b))"
       - name: The image starts and answers
         run: |
           docker run -d --name app -p 8000:8000 helpflow

@@ -26,7 +26,6 @@ from dataclasses import dataclass
 from backend.llm.runconfig import DEFAULT, RunConfig
 from backend.services import embed_signature
 from backend.services.embed_signature import EmbeddingError, embed
-from backend.utils.config import get_settings
 from backend.utils.rrf import reciprocal_rank_fusion
 from backend.utils.vector_store import Hit, get_vector_store
 
@@ -67,7 +66,9 @@ def _citation_label(page_title: str, source_url: str) -> str:
     return f"{title} — {source_url}"
 
 
-async def _search_all(vectors: list[list[float]], tenant_id: str) -> list[list[Hit]]:
+async def _search_all(
+    vectors: list[list[float]], tenant_id: str, embed_model: str
+) -> list[list[Hit]]:
     """Run one filtered search per query vector in parallel.
 
     A failing search is logged and dropped, not propagated (a partial failure
@@ -76,7 +77,12 @@ async def _search_all(vectors: list[list[float]], tenant_id: str) -> list[list[H
     store = get_vector_store()
     results = await asyncio.gather(
         *(
-            store.search(vector, tenant_id=tenant_id, limit=_SEARCH_LIMIT_PER_QUERY)
+            store.search(
+                vector,
+                tenant_id=tenant_id,
+                embed_model=embed_model,
+                limit=_SEARCH_LIMIT_PER_QUERY,
+            )
             for vector in vectors
         ),
         return_exceptions=True,
@@ -122,17 +128,16 @@ async def retrieve(
     if not queries:
         return _EMPTY_RESULT
 
-    settings = get_settings()
     selection = await embed_signature.query_selection(tenant_id, cfg)
     try:
         vectors = await embed(
-            queries, selection, is_demo=embed_signature.is_demo_embed(cfg)
+            queries, selection, is_demo=embed_signature.is_demo_embed(cfg), query=True
         )
     except EmbeddingError as exc:
         _log.warning("query embedding failed; degrading", extra={"error": str(exc)})
         return _EMPTY_RESULT
 
-    result_lists = await _search_all(vectors, tenant_id)
+    result_lists = await _search_all(vectors, tenant_id, embed_signature.signature(selection))
     if not result_lists:
         return _EMPTY_RESULT
 
@@ -141,7 +146,7 @@ async def retrieve(
         return _EMPTY_RESULT
 
     best_score = max(point.score for point in fused)
-    low_relevance = best_score < settings.RELEVANCE_THRESHOLD
+    low_relevance = best_score < embed_signature.relevance_threshold(selection)
 
     chunks = [_to_chunk(point, n) for n, point in enumerate(fused, start=1)]
     return RetrievalResult(chunks=chunks, low_relevance=low_relevance)

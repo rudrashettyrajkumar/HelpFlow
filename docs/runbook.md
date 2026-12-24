@@ -85,9 +85,8 @@ already have):
 DEMO_REWRITER_MODEL=groq/openai/gpt-oss-120b
 DEMO_ANSWERER_MODEL=groq/openai/gpt-oss-120b
 DEMO_FALLBACK_MODELS=openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-20b
-DEMO_EMBED_MODEL=openrouter/nvidia/nemotron-3.5-embed-1b:free
+DEMO_EMBED_MODEL=local/bge-small-en-v1.5
 DEMO_CHAT_DAILY=150
-DEMO_EMBED_DAILY=100
 JWT_SECRET=<openssl rand -hex 32>
 JWT_TTL_DAYS=7
 RAJ_LINKEDIN_URL=<your profile>

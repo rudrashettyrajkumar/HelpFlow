@@ -60,9 +60,12 @@ class Settings(BaseSettings):
     DEMO_FALLBACK_MODELS: str = (
         "openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-20b"
     )
-    # Must return 768 dimensions. Changing it needs a re-crawl: vectors from two
-    # models are not comparable.
-    DEMO_EMBED_MODEL: str = "openrouter/nvidia/nemotron-3.5-embed-1b:free"
+    # `local/...` runs on this server's CPU (utils/local_embeddings.py): no key and no
+    # quota. In December 2026 the free embedding models of OpenRouter stopped answering.
+    # A provider model must return 384 dimensions. Changing it needs a re-crawl: vectors
+    # from two models are not comparable.
+    DEMO_EMBED_MODEL: str = "local/bge-small-en-v1.5"
+    LOCAL_MODEL_DIR: str = "models"  # the image ships the model (Dockerfile)
 
     # --- Provider credentials (demo mode only; BYOK keys arrive per-request) --
     OPENROUTER_API_KEY: str | None = None  # primary gateway (chat + embeddings)
@@ -73,7 +76,7 @@ class Settings(BaseSettings):
     # Req 6) — checked BEFORE every demo-mode provider call; BYOK never counts
     # against these.
     DEMO_CHAT_DAILY: int = 150
-    DEMO_EMBED_DAILY: int = 100
+    DEMO_EMBED_DAILY: int = 100  # only for a provider model; local embedding is not counted
 
     # --- FlashRank cross-encoder rerank (spec E4 Req 1, ~4MB ONNX, CPU) -------
     RERANK_ENABLED: bool = True
@@ -85,7 +88,7 @@ class Settings(BaseSettings):
     VECTOR_STORE: Literal["qdrant", "pgvector"] = "qdrant"
     QDRANT_URL: str | None = None
     QDRANT_API_KEY: str | None = None
-    QDRANT_COLLECTION: str = "helpflow_chunks"
+    QDRANT_COLLECTION: str = "helpflow_chunks_384"
 
     # --- Postgres -------------------------------------------------------
     # Any Postgres 15+ works; the name dates from Supabase. Neon: the DIRECT
@@ -150,6 +153,9 @@ class Settings(BaseSettings):
     # Escalation: best cosine below this ⇒ low_relevance ⇒ escalate not guess
     # (ARCHITECTURE §3.2 STEP 3/4, invariant #1). Grounded-or-handoff.
     RELEVANCE_THRESHOLD: float = 0.30
+    # The local model scores unrelated texts higher, so it needs its own value. Measured
+    # with `scripts/calibrate_relevance.py`.
+    LOCAL_RELEVANCE_THRESHOLD: float = 0.58
     # Intents that ALWAYS reach a human (ARCHITECTURE §3.2). Comma-separated in
     # env; read the parsed form via `sensitive_intents`.
     SENSITIVE_INTENTS: str = "refund,complaint,cancel,human"

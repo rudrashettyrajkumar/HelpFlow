@@ -71,7 +71,9 @@ def _point_id(source_id: str, chunk_index: int) -> str:
     return str(uuid.uuid5(uuid.UUID(source_id), str(chunk_index)))
 
 
-def _payload(chunk: Chunk, *, tenant_id: str, source_id: str, created_at: float) -> dict[str, Any]:
+def _payload(
+    chunk: Chunk, *, tenant_id: str, source_id: str, created_at: float, embed_model: str
+) -> dict[str, Any]:
     """Exactly the fields ARCHITECTURE §5.1 specifies — no more, no less."""
     return {
         "tenant_id": tenant_id,
@@ -81,6 +83,7 @@ def _payload(chunk: Chunk, *, tenant_id: str, source_id: str, created_at: float)
         "chunk_index": chunk.chunk_index,
         "text": chunk.text,
         "created_at": created_at,
+        "embed_model": embed_model,
     }
 
 
@@ -223,7 +226,7 @@ async def run_ingestion(
         return
 
     created_at = time.time()
-    batch_size = settings.EMBED_BATCH_SIZE
+    batch_size = embed_signature.batch_size(selection)
     total_chunks = len(all_chunks)
     embedded = 0
     touched_source_ids: set[str] = set()
@@ -272,7 +275,11 @@ async def run_ingestion(
                 id=_point_id(page.source_id, chunk.chunk_index),
                 vector=vector,
                 payload=_payload(
-                    chunk, tenant_id=tenant_id, source_id=page.source_id, created_at=created_at
+                    chunk,
+                    tenant_id=tenant_id,
+                    source_id=page.source_id,
+                    created_at=created_at,
+                    embed_model=embed_signature.signature(selection),
                 ),
             )
             for (page, chunk), vector in zip(batch, vectors, strict=True)
@@ -361,7 +368,11 @@ async def run_refresh(
             id=_point_id(source_id, chunk.chunk_index),
             vector=vector,
             payload=_payload(
-                chunk, tenant_id=tenant_id, source_id=source_id, created_at=created_at
+                chunk,
+                tenant_id=tenant_id,
+                source_id=source_id,
+                created_at=created_at,
+                embed_model=embed_signature.signature(selection),
             ),
         )
         for chunk, vector in zip(chunks, vectors, strict=True)

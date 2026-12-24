@@ -28,6 +28,7 @@ from backend.graph import support_graph
 from backend.llm import gateway, reranker
 from backend.middleware.body_limit import BodyLimitMiddleware
 from backend.scripts.create_collection import ensure_collection
+from backend.services import embed_signature
 from backend.utils import redis_client, supabase_client
 from backend.utils.config import get_settings
 from backend.utils.guardrails import _responses
@@ -62,6 +63,11 @@ async def _lifespan(_app: FastAPI):
         await asyncio.to_thread(gateway.warm_up)
     except Exception as exc:  # noqa: BLE001 — warm-up is an optimization, not a gate
         _log.warning("llm warm-up failed; will load on first use", extra={"reason": repr(exc)})
+    # Before the first request too. Without the model there are no answers, so say it loudly.
+    try:
+        await embed_signature.warm_up()
+    except Exception as exc:  # noqa: BLE001 — the rest of the app still works
+        _log.error("embedding model not available", extra={"reason": repr(exc)})
     # Bounded: outside the image this may download the model, which must not stop the start.
     reranker_warm_up = asyncio.create_task(reranker.warm_up())
     await asyncio.wait({reranker_warm_up}, timeout=60)

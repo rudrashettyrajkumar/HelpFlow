@@ -15,7 +15,7 @@ import pytest
 from backend.agents import retrieval_agent
 from backend.utils import qdrant_client, supabase_client
 from backend.utils.config import get_settings
-from backend.utils.vector_store import EMBED_DIM, Point, get_vector_store
+from backend.utils.vector_store import EMBED_DIM, Hit, Point, get_vector_store
 
 _URL = os.environ.get("TEST_DATABASE_URL")
 _SQL = Path(__file__).resolve().parents[2] / "sql"
@@ -26,7 +26,12 @@ def _vec(*start: float) -> list[float]:
     return [*start, *[0.0] * (EMBED_DIM - len(start))]
 
 
-def _point(tenant: str, source: str, vector: list[float], text: str) -> Point:
+_MODEL = "local/bge-small-en-v1.5"
+
+
+def _point(
+    tenant: str, source: str, vector: list[float], text: str, model: str = _MODEL
+) -> Point:
     payload = {
         "tenant_id": tenant,
         "source_id": source,
@@ -35,6 +40,7 @@ def _point(tenant: str, source: str, vector: list[float], text: str) -> Point:
         "chunk_index": 3,
         "text": text,
         "created_at": 1_700_000_000.5,
+        "embed_model": model,
     }
     return Point(str(uuid.uuid4()), vector, payload)
 
@@ -74,8 +80,14 @@ async def world(request, monkeypatch):
     await supabase_client.close_pool()
 
 
+async def _search(world, tenant: str, vector: list[float], limit: int = 10) -> list[Hit]:
+    return await world.store.search(
+        vector, tenant_id=tenant, embed_model=_MODEL, limit=limit
+    )
+
+
 async def _texts(world, tenant: str, vector: list[float] | None = None) -> list[str]:
-    hits = await world.store.search(vector or _vec(1.0), tenant_id=tenant, limit=10)
+    hits = await _search(world, tenant, vector or _vec(1.0))
     return [hit.payload["text"] for hit in hits]
 
 
@@ -88,16 +100,16 @@ async def test_scores_are_cosine_similarity_and_best_comes_first(world):
             _point(world.a, world.a1, _vec(5.0), "same"),
         ]
     )
-    hits = await world.store.search(_vec(1.0), tenant_id=world.a, limit=10)
+    hits = await world.store.search(_vec(1.0), tenant_id=world.a, embed_model=_MODEL, limit=10)
     assert [h.payload["text"] for h in hits] == ["same", "close", "unrelated", "opposite"]
     assert [h.score for h in hits] == pytest.approx([1.0, 0.6, 0.0, -1.0], abs=1e-6)
-    assert len(await world.store.search(_vec(1.0), tenant_id=world.a, limit=2)) == 2
+    assert len(await _search(world, world.a, _vec(1.0), limit=2)) == 2
 
 
 async def test_payload_and_id_come_back_unchanged(world):
     point = _point(world.a, world.a1, _vec(1.0), "Größe: 140 cm 'quoted' \"$1\" 🙂")
     await world.store.upsert([point])
-    (hit,) = await world.store.search(_vec(1.0), tenant_id=world.a, limit=5)
+    (hit,) = await world.store.search(_vec(1.0), tenant_id=world.a, embed_model=_MODEL, limit=5)
     assert (hit.id, hit.payload) == (point.id, point.payload)
 
 
@@ -112,11 +124,22 @@ async def test_a_tenant_never_sees_another_tenants_chunks(world):
     assert await _texts(world, str(uuid.uuid4())) == []
 
 
+async def test_vectors_of_another_model_are_never_compared(world):
+    # The other model's chunk is the better match, so only the filter can keep it out.
+    await world.store.upsert(
+        [
+            _point(world.a, world.a1, _vec(1.0), "other", model="openai/text-embedding-3-small"),
+            _point(world.a, world.a2, _vec(0.1, 1.0), "local"),
+        ]
+    )
+    assert await _texts(world, world.a) == ["local"]
+
+
 async def test_upserting_again_replaces_the_chunk(world):
     point = _point(world.a, world.a1, _vec(1.0), "old")
     await world.store.upsert([point])
     await world.store.upsert([Point(point.id, _vec(0.0, 1.0), {**point.payload, "text": "new"})])
-    (hit,) = await world.store.search(_vec(0.0, 1.0), tenant_id=world.a, limit=5)
+    (hit,) = await _search(world, world.a, _vec(0.0, 1.0))
     assert (hit.payload["text"], round(hit.score, 6)) == ("new", 1.0)
 
 
@@ -136,7 +159,7 @@ async def test_deleting_sources_and_tenants_removes_only_theirs(world):
     await world.store.ping()
 
 
-@pytest.mark.parametrize(("similarity", "low"), [(0.31, False), (0.29, True)])
+@pytest.mark.parametrize(("similarity", "low"), [(0.59, False), (0.57, True)])
 async def test_the_relevance_threshold_means_the_same(world, monkeypatch, similarity, low):
     async def embed(texts, *args, **kwargs):
         return [_vec(1.0)]
