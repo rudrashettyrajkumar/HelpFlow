@@ -44,19 +44,32 @@ export function useConversationSubscribe(conversationId: string | null) {
       setStatus(data.status)
     }
 
-    // An EventSource opened against a sleeping server gives up for good.
-    void serverReady().then((ready) => {
-      if (!ready || cancelled) return
+    // An open stream keeps the server and its database awake, so a forgotten tab would
+    // use up the free monthly hours. Hidden tabs disconnect; coming back replays the
+    // replies that were missed.
+    const connect = async () => {
+      if (document.hidden || source) return
+      // An EventSource opened against a sleeping server gives up for good.
+      const ready = await serverReady()
+      if (!ready || cancelled || document.hidden || source) return
       source = new EventSource(
         `${API_URL}/chat/subscribe?conversation_id=${encodeURIComponent(conversationId)}`,
       )
       source.addEventListener('message', onMessage)
       source.addEventListener('status', onStatus)
-    })
+    }
+    const disconnect = () => {
+      source?.close()
+      source = null
+    }
+    const onVisibility = () => (document.hidden ? disconnect() : void connect())
+    document.addEventListener('visibilitychange', onVisibility)
+    void connect()
 
     return () => {
       cancelled = true
-      source?.close()
+      document.removeEventListener('visibilitychange', onVisibility)
+      disconnect()
     }
   }, [conversationId])
 
