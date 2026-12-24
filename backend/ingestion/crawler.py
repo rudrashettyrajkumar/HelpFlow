@@ -23,14 +23,11 @@ from xml.etree import ElementTree
 
 import httpx
 
+from backend.ingestion.safe_fetch import USER_AGENT, safe_get
 from backend.utils.config import get_settings
 
 _log = logging.getLogger("helpflow.crawler")
 
-# Realistic UA — some sites block the default httpx/python UA outright.
-_USER_AGENT = (
-    "Mozilla/5.0 (compatible; HelpFlowBot/1.0; +https://helpflow.example/bot)"
-)
 _FETCH_TIMEOUT_S = 10.0
 
 # Extensions that are never page content — skip without fetching (spec Req 2).
@@ -51,20 +48,15 @@ FetchFn = Callable[[str], Awaitable[str | None]]
 
 
 async def _http_fetch(url: str) -> str | None:
-    """Default `FetchFn`: one httpx GET, realistic UA, short timeout."""
+    """Default `FetchFn`: one guarded GET (public addresses only), short timeout."""
     try:
-        async with httpx.AsyncClient(
-            timeout=_FETCH_TIMEOUT_S, headers={"User-Agent": _USER_AGENT}, follow_redirects=True
-        ) as client:
-            resp = await client.get(url)
-            resp.raise_for_status()
-            content_type = resp.headers.get("content-type", "")
-            if "html" not in content_type and "xml" not in content_type:
-                return None
-            return resp.text
-    except httpx.HTTPError as exc:
+        page = await safe_get(url, timeout=_FETCH_TIMEOUT_S)
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
         _log.warning("crawler fetch failed", extra={"url": url, "error": str(exc)})
         return None
+    if "html" not in page.content_type and "xml" not in page.content_type:
+        return None
+    return page.text
 
 
 def _registrable_host(url: str) -> str:
@@ -122,9 +114,16 @@ async def _load_robots(start_url: str, fetch: FetchFn) -> RobotFileParser:
     return rp
 
 
+def _same_site_locs(root: ElementTree.Element, home: str) -> list[str]:
+    locs = (el.text.strip() for el in root.iter() if el.tag.endswith("loc") and el.text)
+    return [loc for loc in locs if _registrable_host(loc) == home]
+
+
 async def _discover_sitemap(sitemap_url: str, *, max_pages: int, fetch: FetchFn) -> list[str]:
     """Read `<loc>` entries out of a sitemap (or a sitemap index one level
-    deep), capped at `max_pages`."""
+    deep), capped at `max_pages`. Entries on another domain are ignored: a
+    sitemap must not send the crawler to someone else's site."""
+    home = _registrable_host(sitemap_url)
     body = await fetch(sitemap_url)
     if not body:
         return []
@@ -134,7 +133,7 @@ async def _discover_sitemap(sitemap_url: str, *, max_pages: int, fetch: FetchFn)
         _log.warning("sitemap is not valid XML", extra={"url": sitemap_url})
         return []
 
-    locs = [el.text.strip() for el in root.iter() if el.tag.endswith("loc") and el.text]
+    locs = _same_site_locs(root, home)
     # A sitemap INDEX points at other sitemaps rather than pages; one level of
     # recursion covers the common case without risking unbounded fan-out.
     if root.tag.endswith("sitemapindex"):
@@ -149,9 +148,7 @@ async def _discover_sitemap(sitemap_url: str, *, max_pages: int, fetch: FetchFn)
                 sub_root = ElementTree.fromstring(sub_body)
             except ElementTree.ParseError:
                 continue
-            pages.extend(
-                el.text.strip() for el in sub_root.iter() if el.tag.endswith("loc") and el.text
-            )
+            pages.extend(_same_site_locs(sub_root, home))
         return pages[:max_pages]
     return locs[:max_pages]
 
@@ -183,7 +180,7 @@ async def discover(
 
     while queue and len(pages) < cap:
         url = queue.popleft()
-        if not robots.can_fetch(_USER_AGENT, url):
+        if not robots.can_fetch(USER_AGENT, url):
             continue
         html = await fetch(url)
         if html is None:

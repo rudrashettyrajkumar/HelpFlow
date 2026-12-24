@@ -86,11 +86,11 @@ async def test_gate_payload_carries_env_contact_links(monkeypatch):
 
 async def test_is_owner_true_when_the_tenant_row_matches():
     async def fake_fetchrow(query, *args):
-        assert args == ("tenant-1", "user-1")
+        assert args == ("11111111-1111-4111-8111-111111111111", "user-1")
         return {"?column?": 1}
 
     with patch("backend.services.trials.supabase_client.fetchrow", fake_fetchrow):
-        assert await trials.is_owner("tenant-1", "user-1") is True
+        assert await trials.is_owner("11111111-1111-4111-8111-111111111111", "user-1") is True
 
 
 async def test_is_owner_false_when_no_row_matches():
@@ -98,4 +98,5 @@ async def test_is_owner_false_when_no_row_matches():
         return None
 
     with patch("backend.services.trials.supabase_client.fetchrow", fake_fetchrow):
-        assert await trials.is_owner("tenant-1", "someone-else") is False
+        tenant_id = "11111111-1111-4111-8111-111111111111"
+        assert await trials.is_owner(tenant_id, "someone-else") is False

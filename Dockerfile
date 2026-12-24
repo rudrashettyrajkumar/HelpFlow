@@ -7,8 +7,12 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.lock .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
+
+# Ship the reranker model (~4 MB), so a cold start needs no download.
+ENV RERANK_CACHE_DIR=/opt/models
+RUN python -c "from flashrank import Ranker; Ranker(cache_dir='/opt/models')"
 
 COPY backend ./backend
 

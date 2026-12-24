@@ -2,7 +2,7 @@ import { AlertCircle, HeartHandshake, Mail, RotateCw } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import type { ChatItem } from '../api/types'
-import { annotateCitations } from '../lib/citations'
+import { annotateCitations, CITATION_HREF } from '../lib/citations'
 import { CitationChip } from './CitationChip'
 import { HumanJoinedBanner } from './HumanJoinedBanner'
 import { NoticeCard } from './NoticeCard'
@@ -20,8 +20,8 @@ function markdownComponents(onCitationClick: Props['onCitationClick']): Componen
   return {
     p: ({ children }) => <p className="[&:not(:first-child)]:mt-2">{children}</p>,
     a: ({ href, children }) => {
-      if (href?.startsWith('citation:')) {
-        const n = Number(href.slice('citation:'.length))
+      if (href?.startsWith(CITATION_HREF)) {
+        const n = Number(href.slice(CITATION_HREF.length))
         return <CitationChip n={n} onClick={() => onCitationClick(n)} />
       }
       return (

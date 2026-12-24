@@ -173,3 +173,23 @@ async def test_unreachable_robots_txt_defaults_to_allow_everything():
     urls = await discover(start, max_pages=10, fetch=fetch)
 
     assert "https://example.com/a" in urls
+
+
+async def test_sitemap_entries_on_other_domains_are_ignored():
+    pages = {
+        "https://example.com/sitemap.xml": (
+            "<sitemapindex><sitemap><loc>https://example.com/a.xml</loc></sitemap>"
+            "<sitemap><loc>https://other.example/b.xml</loc></sitemap></sitemapindex>"
+        ),
+        "https://example.com/a.xml": (
+            "<urlset><url><loc>https://www.example.com/ok</loc></url>"
+            "<url><loc>http://169.254.169.254/latest/meta-data</loc></url></urlset>"
+        ),
+    }
+
+    async def fetch(url):
+        return pages[url]  # KeyError if the crawler follows the other domain
+
+    assert await discover(
+        "https://example.com/", sitemap_url="https://example.com/sitemap.xml", fetch=fetch
+    ) == ["https://www.example.com/ok"]

@@ -1,4 +1,5 @@
 import { ChevronRight, Sparkles } from 'lucide-react'
+import { openModelStudio } from '../lib/llmConfig'
 import type { LLMConfig } from '../lib/llmConfig'
 
 type Props = {
@@ -6,10 +7,6 @@ type Props = {
   /** Only true inside the portal's own preview iframe — hidden on external
    * embeds (spec Req 3). */
   canOpenModelStudio: boolean
-}
-
-function openModelStudio() {
-  window.parent.postMessage({ type: 'hf:open-model-studio' }, '*')
 }
 
 /** "Free demo" / the selected model name, shown in the composer (spec Req 3).

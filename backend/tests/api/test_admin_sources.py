@@ -11,7 +11,10 @@ import json
 import uuid
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from backend.ingestion.errors import IngestValidationError
+from backend.ingestion.safe_fetch import is_blocked_url
 
 _TENANT_ID = str(uuid.uuid4())
 _ADMIN_HEADERS = {"Authorization": "Bearer test-admin-token", "X-Tenant-Id": _TENANT_ID}
@@ -31,6 +34,31 @@ async def _fake_get_tenant(tenant_id: str) -> dict:
 
 
 # ---------------------------------------------------------------- auth / validation
+
+
+@pytest.fixture(autouse=True)
+def _no_dns():
+    """`example.com` counts as public without a real lookup."""
+    with patch("backend.api.admin_sources.is_blocked_url", AsyncMock(return_value=False)):
+        yield
+
+
+def test_internal_address_is_rejected_before_any_crawl_work(client):
+    with (
+        patch("backend.api.admin_sources.is_blocked_url", is_blocked_url),
+        patch("backend.api.admin_sources.check_and_increment_tenant_crawl") as counted,
+        patch("backend.api.admin_sources.run_ingestion") as ingest,
+    ):
+        for body in (
+            {"url": "http://127.0.0.1:18900/"},
+            {"url": "http://169.254.169.254/latest/meta-data/"},
+            {"sitemap_url": "http://[::1]/sitemap.xml"},
+        ):
+            resp = client.post("/admin/sources", json=body, headers=_ADMIN_HEADERS)
+            assert resp.status_code == 400
+            assert resp.json()["error"] == "blocked_url"
+    counted.assert_not_called()
+    ingest.assert_not_called()
 
 
 def test_missing_admin_token_is_401(client):
@@ -184,7 +212,7 @@ def test_mismatched_embed_model_is_409_before_any_streaming(client):
 
 def test_matching_embed_model_passes_the_pin_check(client):
     async def fake_get_pin(tenant_id):
-        return "openrouter/nvidia/llama-nemotron-embed-vl-1b-v2:free"
+        return "openrouter/nvidia/nemotron-3.5-embed-1b:free"
 
     async def fake_run_ingestion(*, tenant_id, url, sitemap_url, max_pages, cfg=None):
         yield {"stage": "ready", "pages": 0, "chunks": 0}
@@ -201,7 +229,7 @@ def test_matching_embed_model_passes_the_pin_check(client):
             headers={
                 **_ADMIN_HEADERS,
                 "X-Embed-Provider": "openrouter",
-                "X-Embed-Model": "nvidia/llama-nemotron-embed-vl-1b-v2:free",
+                "X-Embed-Model": "nvidia/nemotron-3.5-embed-1b:free",
                 "X-Embed-Key": "sk-or-x",
             },
         )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 
 from backend.llm import reranker
@@ -58,9 +59,32 @@ async def test_scoring_failure_degrades_to_original_order(monkeypatch):
     monkeypatch.setattr(reranker, "get_settings", lambda: _settings(True))
     monkeypatch.setattr(reranker, "_get_ranker", lambda: object())
 
-    async def failing_to_thread(fn, *args):
+    def failing_score(question, chunks):
         raise RuntimeError("onnx crashed")
 
-    monkeypatch.setattr(reranker.asyncio, "to_thread", failing_to_thread)
+    monkeypatch.setattr(reranker, "_score", failing_score)
     result = await reranker.rerank("question", _chunks())
     assert result == _chunks()
+
+
+def test_installed_tokenizers_has_the_methods_flashrank_calls():
+    """Regression: tokenizers 1.0 dropped them, so reranking was silently off."""
+    from tokenizers import Tokenizer
+
+    assert hasattr(Tokenizer, "enable_truncation")
+    assert hasattr(Tokenizer, "enable_padding")
+
+
+async def test_loading_the_model_does_not_block_the_event_loop(monkeypatch):
+    """Regression: the first chat downloaded the model on the event loop."""
+    threads = []
+
+    def load():
+        threads.append(threading.get_ident())
+
+    monkeypatch.setattr(reranker, "get_settings", lambda: _settings(True))
+    monkeypatch.setattr(reranker, "_get_ranker", load)
+    await reranker.warm_up()
+    await reranker.rerank("q", _chunks())
+    assert len(threads) == 2
+    assert threading.get_ident() not in threads

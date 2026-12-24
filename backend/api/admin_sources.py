@@ -27,12 +27,14 @@ from backend.ingestion.ingest_service import (
     run_ingestion,
     run_refresh,
 )
+from backend.ingestion.safe_fetch import is_blocked_url
 from backend.llm.runconfig import BYOKError, RunConfig, from_headers
 from backend.middleware.rate_limit import check_and_increment_tenant_crawl
 from backend.middleware.tenant_auth import require_admin_tenant
 from backend.services import embed_signature
 from backend.utils import supabase_client
 from backend.utils.config import get_settings
+from backend.utils.ids import is_uuid
 from backend.utils.sse import format_event
 
 router = APIRouter()
@@ -100,6 +102,16 @@ def _validate_create(body: CreateSourceRequest) -> None:
             )
 
 
+async def _reject_private_target(url: str) -> None:
+    if await is_blocked_url(url):
+        raise IngestValidationError(
+            "blocked_url",
+            "That address can't be crawled. Use a public website on the standard "
+            "http or https port.",
+            status_code=400,
+        )
+
+
 async def _stream_ingestion(
     *,
     tenant_id: str,
@@ -137,6 +149,7 @@ async def create_source(
     cfg = _parse_cfg(request)
     try:
         _validate_create(body)
+        await _reject_private_target(body.sitemap_url or body.url or "")
         await check_and_increment_tenant_crawl(tenant_id)
         await _check_embed_pin(tenant_id, cfg)
     except IngestValidationError as exc:
@@ -188,9 +201,11 @@ async def list_sources(tenant_id: str = Depends(require_admin_tenant)) -> list[d
 async def _load_owned_source(source_id: str, tenant_id: str) -> dict:
     """404 for both "never existed" and "belongs to another tenant" — a 403
     would leak whether the source_id exists in someone else's tenant."""
-    row = await supabase_client.fetchrow(
-        "SELECT id, tenant_id, url FROM sources WHERE id = $1", source_id
-    )
+    row = None
+    if is_uuid(source_id):
+        row = await supabase_client.fetchrow(
+            "SELECT id, tenant_id, url FROM sources WHERE id = $1", source_id
+        )
     if row is None or str(row["tenant_id"]) != tenant_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Source not found.")
     return {"id": str(row["id"]), "url": row["url"]}

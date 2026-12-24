@@ -41,7 +41,7 @@ it onto the native Linux filesystem, deploy from there.
    drvfs.
 3. `railway link` (select the existing FastAPI service if not already linked in this
    shell) then `railway up`.
-4. Watch the build log for the `pip install -r requirements.txt` step to finish clean —
+4. Watch the build log for the `pip install --require-hashes -r requirements.lock` step to finish clean —
    the `langchain-*`/`langgraph`/`flashrank` stack is the slow part (~2–3 min).
 5. Once deployed, `railway logs` and confirm `Application startup complete` with no
    traceback (the create_collection startup call should log once, idempotently).
@@ -56,9 +56,10 @@ that's the point, it catches a forgotten var at boot instead of at first request
 already have):
 
 ```
-DEMO_REWRITER_MODEL=groq/llama-3.3-70b-versatile
-DEMO_ANSWERER_MODEL=groq/llama-3.3-70b-versatile
-DEMO_EMBED_MODEL=openrouter/nvidia/llama-nemotron-embed-vl-1b-v2:free
+DEMO_REWRITER_MODEL=groq/openai/gpt-oss-120b
+DEMO_ANSWERER_MODEL=groq/openai/gpt-oss-120b
+DEMO_FALLBACK_MODELS=openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-20b
+DEMO_EMBED_MODEL=openrouter/nvidia/nemotron-3.5-embed-1b:free
 DEMO_CHAT_DAILY=150
 DEMO_EMBED_DAILY=100
 JWT_SECRET=<openssl rand -hex 32>
@@ -73,8 +74,13 @@ MAX_TRIAL_PAGES=25
 TRIAL_MESSAGES_DAILY=40
 ```
 
+Changing `DEMO_EMBED_MODEL` changes the vector space. Existing workspaces are pinned to the
+old one: delete their sources and crawl again (the seeded demo tenant too).
+
+Set `CLIENT_IP_HEADER=X-Real-IP` on Railway. Without it, every visitor shares one rate limit.
+
 Plus the pre-existing `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `QDRANT_URL`,
-`QDRANT_API_KEY`, `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+`QDRANT_API_KEY`, `SUPABASE_DB_URL`, `SUPABASE_URL`,
 `SUPABASE_SERVICE_KEY`, `UPSTASH_URL`, `UPSTASH_TOKEN`, `ADMIN_TOKEN`, `HANDOFF_TOKEN`,
 `N8N_HANDOFF_URL`, and set `FRONTEND_ORIGIN` to the **exact** widget + portal origins
 (§6 below) — never `*` in prod.
@@ -140,7 +146,9 @@ reply from the console in another tab — the subscribe stream should push it li
 1. Cloudflare dashboard → Pages → **Create a project** → Connect to Git → this repo.
 2. Build settings: root directory `widget/`, build command `npm run build`, output
    directory `dist`.
-3. Environment variable: `VITE_API_URL=https://<fastapi-railway-url>`.
+3. Environment variables: `VITE_API_URL=https://<fastapi-railway-url>` and
+   `VITE_PORTAL_ORIGIN=https://<portal-vercel-url>` (no trailing path). Without the second,
+   the portal's live preview always runs in demo mode.
 4. Deploy. Note the `*.pages.dev` URL (or attach a custom domain).
 5. Verify `demo.html` loads and the loader script (`<script data-key>`) boots the
    iframe bubble against the live FastAPI URL — open it, send a message, confirm tokens
@@ -156,8 +164,6 @@ reply from the console in another tab — the subscribe stream should push it li
    NEXT_PUBLIC_API_URL=https://<fastapi-railway-url>
    NEXT_PUBLIC_WIDGET_URL=https://<widget-cloudflare-pages-url>
    NEXT_PUBLIC_DEMO_TENANT_WIDGET_KEY=<demo tenant id — §5>
-   NEXT_PUBLIC_SUPABASE_URL=<same as SUPABASE_URL>
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=<same as SUPABASE_ANON_KEY>
    NEXT_PUBLIC_RAJ_NAME=Raj
    NEXT_PUBLIC_RAJ_LINKEDIN_URL=<same as RAJ_LINKEDIN_URL>
    NEXT_PUBLIC_RAJ_WHATSAPP_URL=<same as RAJ_WHATSAPP_URL>

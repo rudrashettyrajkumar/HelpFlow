@@ -19,7 +19,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError
+from jwt import PyJWTError
 
 from backend.services.users import AuthUnavailable, AuthUser, load_user
 from backend.utils.security import decode_jwt
@@ -47,9 +47,9 @@ async def get_current_user_id(
         raise _unauthorized()
     try:
         claims = decode_jwt(creds.credentials)
-    except JWTError as exc:
+    except PyJWTError as exc:
         # Bad signature, malformed token, and expiry are all auth failures
-        # (ExpiredSignatureError is a JWTError subclass), never server errors.
+        # (ExpiredSignatureError is a PyJWTError subclass), never server errors.
         _log.info("jwt rejected", extra={"reason": repr(exc)})
         raise _unauthorized() from exc
     sub = claims.get("sub")

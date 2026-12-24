@@ -22,7 +22,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from jose import jwt
+import jwt
 
 from backend.utils.config import get_settings
 
@@ -82,7 +82,12 @@ def issue_jwt(*, user_id: str, now: datetime | None = None) -> str:
 def decode_jwt(token: str) -> dict[str, Any]:
     """Decode + verify a token minted by `issue_jwt`.
 
-    Raises `jose.JWTError` (bad signature, malformed, or expired — a subclass)
+    Raises `jwt.PyJWTError` (bad signature, malformed, or expired — a subclass)
     on any problem; callers turn that into a clean 401, never a 500.
     """
-    return jwt.decode(token, _secret(), algorithms=[JWT_ALGORITHM])
+    return jwt.decode(
+        token,
+        _secret(),
+        algorithms=[JWT_ALGORITHM],
+        options={"require": ["exp", "sub"]},
+    )

@@ -11,12 +11,11 @@ import {
   replyToConversation,
   resolveConversation,
 } from '@/lib/api'
-import type { VConversation } from '@/lib/supabase'
-import type { ConversationMessage } from '@/lib/types'
+import type { ConversationMessage, ConversationSummary } from '@/lib/types'
 
 type Props = {
   tenantId: string
-  conversation: VConversation
+  conversation: ConversationSummary
   onChanged: () => void
 }
 

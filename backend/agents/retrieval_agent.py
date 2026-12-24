@@ -72,14 +72,16 @@ async def _search_one(vector: list[float], tenant_id: str, collection: str) -> l
     """The ONE place the mandatory tenant_id filter is built (invariant #2)."""
     from qdrant_client import models
 
-    return await get_qdrant().search(
+    response = await get_qdrant().query_points(
         collection_name=collection,
-        query_vector=vector,
+        query=vector,
         query_filter=models.Filter(
             must=[models.FieldCondition(key="tenant_id", match=models.MatchValue(value=tenant_id))]
         ),
         limit=_SEARCH_LIMIT_PER_QUERY,
+        with_payload=True,
     )
+    return response.points
 
 
 async def _search_all(

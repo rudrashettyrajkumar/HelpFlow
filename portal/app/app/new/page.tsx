@@ -18,7 +18,6 @@ import { WidgetEmbed } from '@/components/WidgetEmbed'
 import { WizardSteps } from '@/components/WizardSteps'
 import { crawlSite, createWorkspace, listWorkspaces } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
-import { previewQueryParam } from '@/lib/llmConfig'
 import { useTheme } from '@/lib/theme'
 import { ApiError } from '@/lib/types'
 import type { CrawlProgressEvent } from '@/lib/types'
@@ -312,11 +311,7 @@ export default function NewWorkspacePage() {
             Done — back to workspaces
           </button>
 
-          <WidgetEmbed
-            widgetKey={tenantId}
-            theme={theme}
-            llmConfigParam={previewQueryParam()}
-          />
+          <WidgetEmbed widgetKey={tenantId} theme={theme} preview />
         </Glass>
       )}
     </div>

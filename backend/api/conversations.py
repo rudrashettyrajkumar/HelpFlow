@@ -1,14 +1,11 @@
-"""`GET /conversations/{id}/messages` · `POST /conversations/{id}/reply|claim|
-resolve|handback` (ARCHITECTURE §5.4/§7.1, spec E9 Req 1/2).
+"""`GET /conversations` · `GET /admin/analytics` · `GET /conversations/{id}/messages`
+· `POST /conversations/{id}/reply|claim|resolve|handback` (ARCHITECTURE §5.5/§7.1,
+spec E9 Req 1/2).
 
-DESIGN CHOICE (flagged, spec E9): this module didn't exist before E9 — E5's
-`require_admin_tenant` docstring already flagged it as reusable-but-unwired.
-No `GET /conversations` (list) here: the inbox LIST reads `v_conversations`
-directly via the Supabase anon key + RLS (spec Req 1, ARCHITECTURE §5.5) —
-masked, no full transcript. The FULL transcript is exactly the thing that
-split exists to keep off the anon path (`v_conversations` only ever exposes a
-140-char preview), so it needs a JWT-owner-scoped, service-role read — this
-module. Two read paths for two sensitivity levels, not a redundant one.
+Every console read and write goes through here, behind `require_admin_tenant`
+(ADMIN_TOKEN, or a JWT whose account owns the workspace). The list and the
+analytics used to be read straight from Supabase with the public anon key; that
+key could read every tenant, so sql/007 removed its access.
 
 Every write here is the console's own slice of the frozen stage machine
 (helpflow-schema skill): `needs_human -> human_assigned` (claim),
@@ -19,14 +16,17 @@ Every write here is the console's own slice of the frozen stage machine
 
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, Depends, Header, HTTPException, status
-from jose import JWTError
+from jwt import PyJWTError
 from pydantic import BaseModel, Field
 
 from backend.channels import conversation_store
 from backend.middleware.tenant_auth import require_admin_tenant
 from backend.services.users import load_user
 from backend.utils.security import decode_jwt
+from backend.utils.text import CleanText
 
 router = APIRouter()
 
@@ -40,7 +40,7 @@ async def _optional_user_id(authorization: str | None = Header(default=None)) ->
         return None
     try:
         return decode_jwt(authorization[7:].strip()).get("sub")
-    except JWTError:
+    except PyJWTError:
         return None
 
 
@@ -57,6 +57,28 @@ def _conflict(detail: str) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, detail=detail)
 
 
+# Enough for the inbox and the 14-day volume chart without an unbounded read.
+_MAX_CONVERSATIONS = 1000
+_MAX_EVENTS = 200
+
+
+@router.get("/conversations")
+async def list_conversations(tenant_id: str = Depends(require_admin_tenant)) -> list[dict]:
+    return await conversation_store.list_conversations(tenant_id, limit=_MAX_CONVERSATIONS)
+
+
+@router.get("/admin/analytics")
+async def analytics(tenant_id: str = Depends(require_admin_tenant)) -> dict:
+    funnel, events, gap_clusters = await asyncio.gather(
+        conversation_store.get_funnel(tenant_id),
+        conversation_store.list_recent_events(tenant_id, limit=_MAX_EVENTS),
+        conversation_store.list_gap_clusters(tenant_id),
+    )
+    if funnel and funnel["deflection_rate"] is not None:
+        funnel["deflection_rate"] = float(funnel["deflection_rate"])  # numeric -> JSON number
+    return {"funnel": funnel, "events": events, "gap_clusters": gap_clusters}
+
+
 @router.get("/conversations/{conversation_id}/messages")
 async def list_messages(
     conversation_id: str, tenant_id: str = Depends(require_admin_tenant)
@@ -69,7 +91,7 @@ async def list_messages(
 
 
 class ReplyRequest(BaseModel):
-    body: str = Field(min_length=1, max_length=4000)
+    body: CleanText = Field(min_length=1, max_length=4000)
 
 
 @router.post("/conversations/{conversation_id}/reply")

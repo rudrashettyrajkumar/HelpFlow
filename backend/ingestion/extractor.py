@@ -1,8 +1,8 @@
 """Fetch + main-content extraction (ARCHITECTURE §3.1 STEP 2, spec E2 Req 3).
 
-`httpx` GET (timeout, 1 retry, realistic UA) → `trafilatura` main-content
-extraction, which already strips nav/footer/boilerplate. JS-heavy pages that
-trafilatura can't parse (result < `MIN_EXTRACTABLE_CHARS`) get one fallback
+Guarded GET (`safe_fetch`: public addresses only, timeout, 1 retry) →
+`trafilatura` main-content extraction, which already strips nav/footer/boilerplate. JS-heavy
+pages that trafilatura can't parse (result < `MIN_EXTRACTABLE_CHARS`) get one fallback
 attempt through Jina Reader (`https://r.jina.ai/{url}`), a free service that
 renders the page and returns clean markdown/text. A page that is STILL too
 short after both attempts is not an error the caller should abort on — it is
@@ -21,14 +21,13 @@ from dataclasses import dataclass
 
 import httpx
 
+from backend.ingestion.safe_fetch import safe_get
+
 _log = logging.getLogger("helpflow.extractor")
 
 MIN_EXTRACTABLE_CHARS = 200
 _FETCH_TIMEOUT_S = 10.0
 _JINA_TIMEOUT_S = 15.0
-_USER_AGENT = (
-    "Mozilla/5.0 (compatible; HelpFlowBot/1.0; +https://helpflow.example/bot)"
-)
 _JINA_READER_BASE = "https://r.jina.ai/"
 
 
@@ -41,16 +40,11 @@ class ExtractResult:
 async def _fetch_html(url: str) -> str | None:
     """One GET with one retry on transient failure (spec Req 3)."""
     last_exc: Exception | None = None
-    async with httpx.AsyncClient(
-        timeout=_FETCH_TIMEOUT_S, headers={"User-Agent": _USER_AGENT}, follow_redirects=True
-    ) as client:
-        for _attempt in range(2):
-            try:
-                resp = await client.get(url)
-                resp.raise_for_status()
-                return resp.text
-            except httpx.HTTPError as exc:
-                last_exc = exc
+    for _attempt in range(2):
+        try:
+            return (await safe_get(url, timeout=_FETCH_TIMEOUT_S)).text
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
+            last_exc = exc
     _log.warning("extractor fetch failed twice", extra={"url": url, "error": str(last_exc)})
     return None
 

@@ -10,8 +10,8 @@ Agents NEVER import LangChain (or a provider SDK) directly; they call
   fail loudly with a fixable message, never silently burn demo credit.
 - **Demo** (`cfg.chat` None): the shared daily budget is checked FIRST
   (`services.demo_budget`, spec Req 6) — over cap raises `DemoBudgetExceeded`
-  before any provider is touched — then the env primary, then the pinned
-  Groq<->OpenRouter fallback (`factory.demo_chain`).
+  before any provider is touched — then the env primary, then the configured
+  fallbacks in order (`factory.demo_chain`).
 
 The chain loop replaces the old Router's deployment groups: try each in
 order, log a structured `llm_failover` event when a non-primary serves. One
@@ -34,7 +34,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from backend.llm import factory
-from backend.llm.runconfig import DEFAULT, RunConfig, Selection
+from backend.llm.runconfig import DEFAULT, RunConfig, Selection, describe_error
 from backend.services import demo_budget
 from backend.utils.config import get_settings
 
@@ -121,12 +121,12 @@ def _no_deployments(cfg: RunConfig) -> LLMUnavailable:
 def _user_detail(selection: Selection, cfg: RunConfig, exc: Exception) -> str:
     if cfg.chat is None:
         return (
-            "Demo mode runs on free-tier open-source models (Llama 3.3 70B on Groq, "
-            "NVIDIA Nemotron on OpenRouter) and they're rate-limited or briefly down. "
+            "Demo mode runs on free-tier open-source models and they're rate-limited or "
+            "briefly down. "
             "Try again in a minute — or add your own API key in Model Studio for "
             "reliable, unthrottled access."
         )
-    reason = str(exc)[:200]
+    reason = describe_error(exc, selection)[:200]
     return (
         f"Your {selection.provider} model “{selection.model}” returned an error: "
         f"{reason} — check your API key and model choice in Model Studio."
@@ -199,7 +199,7 @@ async def complete(
                 extra={
                     "role": role,
                     "provider": f"{selection.provider}/{selection.model}",
-                    "error": repr(exc)[:300],
+                    "error": describe_error(exc, selection),
                 },
             )
             continue
@@ -208,7 +208,7 @@ async def complete(
 
     assert last_exc is not None
     raise LLMUnavailable(
-        f"all deployments failed for role {role!r}: {last_exc!r}",
+        f"all deployments failed for role {role!r}: {describe_error(last_exc, chain[-1])}",
         user_detail=_user_detail(chain[-1], cfg, last_exc),
     ) from last_exc
 
@@ -256,14 +256,14 @@ async def stream(
                     extra={
                         "role": role,
                         "provider": f"{selection.provider}/{selection.model}",
-                        "error": repr(exc)[:300],
+                        "error": describe_error(exc, selection),
                     },
                 )
                 continue
 
         assert last_exc is not None
         raise LLMUnavailable(
-            f"all deployments failed for role {role!r}: {last_exc!r}",
+            f"all deployments failed for role {role!r}: {describe_error(last_exc, chain[-1])}",
             user_detail=_user_detail(chain[-1], cfg, last_exc),
         ) from last_exc
     finally:

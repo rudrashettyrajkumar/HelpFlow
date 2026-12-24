@@ -13,6 +13,7 @@ import uuid
 from typing import Any
 
 from backend.utils import supabase_client
+from backend.utils.ids import is_uuid
 
 
 class ConversationNotFound(Exception):
@@ -26,6 +27,8 @@ def _row(record: Any) -> dict[str, Any]:
 async def get_tenant(tenant_id: str) -> dict[str, Any] | None:
     import json
 
+    if not is_uuid(tenant_id):
+        return None
     row = await supabase_client.fetchrow(
         "SELECT id, name, widget_config, sensitive_intents, plan FROM tenants WHERE id = $1",
         tenant_id,
@@ -49,6 +52,8 @@ async def count_ready_sources(tenant_id: str) -> int:
 
 
 async def get_conversation(conversation_id: str) -> dict[str, Any] | None:
+    if not is_uuid(conversation_id):
+        return None
     row = await supabase_client.fetchrow(
         "SELECT id, tenant_id, channel, external_ref, status, assigned_agent, "
         "customer_email, low_conf_streak, last_activity_at, created_at, updated_at "
@@ -201,6 +206,50 @@ async def insert_escalation(conversation_id: str, reason: str) -> str:
         reason,
     )
     return str(row["id"])
+
+
+async def list_conversations(tenant_id: str, *, limit: int) -> list[dict[str, Any]]:
+    """The inbox list, most recently active first: masked email, 140-character
+    preview (`v_conversations`). The `tenant_id` predicate here IS the tenant
+    isolation for this view — it has none of its own."""
+    rows = await supabase_client.fetch(
+        "SELECT id, tenant_id, channel, status, assigned_agent, customer_email, "
+        "last_message_preview, escalation_reason, last_activity_at, created_at "
+        "FROM v_conversations WHERE tenant_id = $1 "
+        "ORDER BY last_activity_at DESC LIMIT $2",
+        tenant_id,
+        limit,
+    )
+    return [_row(r) for r in rows]
+
+
+async def get_funnel(tenant_id: str) -> dict[str, Any] | None:
+    row = await supabase_client.fetchrow(
+        "SELECT total, ai_resolved, escalated, human_resolved, deflection_rate "
+        "FROM v_funnel WHERE tenant_id = $1",
+        tenant_id,
+    )
+    return _row(row) if row else None
+
+
+async def list_recent_events(tenant_id: str, *, limit: int) -> list[dict[str, Any]]:
+    """Newest first. `detail` is left out: the console does not use it."""
+    rows = await supabase_client.fetch(
+        "SELECT conversation_id, type, created_at FROM v_events "
+        "WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT $2",
+        tenant_id,
+        limit,
+    )
+    return [_row(r) for r in rows]
+
+
+async def list_gap_clusters(tenant_id: str) -> list[dict[str, Any]]:
+    rows = await supabase_client.fetch(
+        "SELECT theme, frequency, example_questions, computed_at FROM v_gap_clusters "
+        "WHERE tenant_id = $1 ORDER BY frequency DESC",
+        tenant_id,
+    )
+    return [_row(r) for r in rows]
 
 
 async def list_all_messages(conversation_id: str) -> list[dict[str, Any]]:

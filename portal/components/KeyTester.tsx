@@ -77,9 +77,9 @@ type Props = {
   onApiKeyChange: (value: string) => void
 }
 
-/** Key input + live `/api/models/validate` test (spec Req 4). The copy is
- * load-bearing, not decoration: "your key never leaves this browser" is the
- * portal's trust story (ARCHITECTURE §4.4). */
+/** Key input + live `/api/models/validate` test (spec Req 4). The copy must
+ * stay accurate: the key passes through the backend on each request and is
+ * never stored or logged there (ARCHITECTURE §4.4). */
 export function KeyTester({ provider, model, apiKey, onApiKeyChange }: Props) {
   const [showKey, setShowKey] = useState(false)
   const [validation, setValidation] = useState<ValidationState>({ status: 'idle' })
@@ -160,8 +160,8 @@ export function KeyTester({ provider, model, apiKey, onApiKeyChange }: Props) {
           )}
         </div>
         <p className="mt-1.5 text-[11px] text-foreground-muted">
-          Your key never leaves this browser. It&apos;s stored only in localStorage and sent
-          straight to {provider.name} on each request — never saved on our servers.
+          Your key is stored only in this browser. Each request sends it through our server to{' '}
+          {provider.name}, and we never save or log it.
         </p>
       </div>
     </div>

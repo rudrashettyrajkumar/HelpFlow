@@ -1,7 +1,7 @@
 -- HelpFlow schema assertions (spec E1 Required tests / acceptance).
 -- Proves: (1) the conversations.status CHECK enum, (2) the UNIQUE
--- (tenant_id, channel, external_ref) key, (3) RLS — anon reads the masked view
--- but NOT the base table. Non-destructive: everything runs in one transaction
+-- (tenant_id, channel, external_ref) key, (3) email masking in the view. Who may
+-- read the views is covered by assert_no_public_access.sql. Non-destructive: everything runs in one transaction
 -- that ROLLBACKs at the end, so it's safe to run against any environment.
 --
 -- Run:  psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f sql/assert_schema.sql
@@ -44,22 +44,18 @@ do $$ begin
 end $$;
 
 \echo
-\echo '=== 3. RLS: anon is denied the base table but sees the masked view ==='
-set local role anon;
-
-\set ON_ERROR_STOP off
-savepoint before_base;
-\echo '-- anon direct read of base conversations (expect: permission denied):'
-select count(*) as anon_base_rows from conversations;
-rollback to savepoint before_base;
-\set ON_ERROR_STOP on
-
-\echo '-- anon read of v_conversations (expect one row; email masked j***@acme.com):'
-select customer_email, last_message_preview
-  from v_conversations
- where tenant_id = '00000000-0000-0000-0000-0000000000aa';
-
-reset role;
+\echo '=== 3. v_conversations masks the customer email ==='
+do $$
+declare
+  masked text;
+begin
+  select customer_email into masked from v_conversations
+   where tenant_id = '00000000-0000-0000-0000-0000000000aa';
+  if masked is distinct from 'j***@acme.com' then
+    raise exception 'ASSERT FAIL: expected j***@acme.com, got %', masked;
+  end if;
+  raise notice 'OK: email masked as %', masked;
+end $$;
 
 \echo
 \echo '=== rollback (non-destructive) ==='

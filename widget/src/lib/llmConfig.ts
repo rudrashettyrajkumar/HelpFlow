@@ -3,17 +3,12 @@
 // its own env-configured models under the daily demo budget (ARCHITECTURE
 // §4.3/§4.4).
 //
-// DESIGN CHOICE (flagged, spec E8 Req 4 "config persists in localStorage
-// under the key shared with the widget"): that sharing can't be literal
-// `localStorage` — the portal (Vercel) and this widget (Cloudflare Pages) are
-// different origins, and the wizard's live preview is exactly the widget
-// running in an iframe on the PORTAL's page. The portal instead passes its
-// current config as a `?llmConfig=` base64url JSON query param when building
-// the preview iframe's src; `loadLLMConfig()` prefers that over its own
-// localStorage when present. External third-party embeds never carry this
-// param, so they're unaffected — same "BYOK only in the owner's own browser"
-// truth (§4.4). A `storage` event listener still lets the TierChip re-render
-// live for same-origin cases (e.g. this widget opened directly, standalone).
+// The portal and this widget are different origins, so they cannot share
+// localStorage. In the portal's live preview (`?preview=1`) the widget asks its
+// parent window for the config with postMessage. Both sides check the other's
+// origin and window. The config holds an API key, so it must never travel in a
+// URL (history, server logs, Referer), and here it stays in memory only.
+// Third-party embeds never run in preview mode.
 
 const STORAGE_KEY = 'hf_llm_config_v1'
 
@@ -42,41 +37,47 @@ export const DEMO_CONFIG: LLMConfig = {
   embedApiKey: '',
 }
 
-function decodeBase64Url(value: string): string {
-  const padded = value.replace(/-/g, '+').replace(/_/g, '/')
-  return atob(padded)
+const PORTAL_ORIGIN = (import.meta.env.VITE_PORTAL_ORIGIN as string | undefined)?.replace(/\/+$/, '')
+
+/** True only inside the portal's own live preview. */
+export const IS_PORTAL_PREVIEW =
+  new URLSearchParams(window.location.search).get('preview') === '1' &&
+  window.parent !== window &&
+  !!PORTAL_ORIGIN
+
+let previewConfig: LLMConfig | null = null
+const previewListeners = new Set<() => void>()
+
+function asByokConfig(value: unknown): LLMConfig | null {
+  const parsed = (value ?? {}) as Partial<LLMConfig>
+  if (parsed.mode !== 'byok' || !parsed.provider || !parsed.apiKey) return null
+  return { ...DEMO_CONFIG, ...parsed, mode: 'byok' }
 }
 
-let queryConfigChecked = false
-let queryConfigCache: LLMConfig | null = null
+/** Send to the portal, and to no other site that might frame this page. */
+function postToPortal(type: string): void {
+  if (IS_PORTAL_PREVIEW && PORTAL_ORIGIN) window.parent.postMessage({ type }, PORTAL_ORIGIN)
+}
 
-/** The portal preview's `?llmConfig=` handoff, decoded once and cached for
- * the lifetime of this iframe document. */
-function queryParamConfig(): LLMConfig | null {
-  if (queryConfigChecked) return queryConfigCache
-  queryConfigChecked = true
-  try {
-    const raw = new URLSearchParams(window.location.search).get('llmConfig')
-    if (!raw) return null
-    const parsed = JSON.parse(decodeBase64Url(raw)) as Partial<LLMConfig>
-    if (parsed.mode !== 'byok' || !parsed.provider || !parsed.apiKey) return null
-    queryConfigCache = { ...DEMO_CONFIG, ...parsed, mode: 'byok' }
-  } catch {
-    queryConfigCache = null
-  }
-  return queryConfigCache
+export function openModelStudio(): void {
+  postToPortal('hf:open-model-studio')
+}
+
+if (IS_PORTAL_PREVIEW) {
+  window.addEventListener('message', (event: MessageEvent) => {
+    if (event.origin !== PORTAL_ORIGIN || event.source !== window.parent) return
+    if (event.data?.type !== 'hf:llm-config') return
+    previewConfig = asByokConfig(event.data.config)
+    previewListeners.forEach((notify) => notify())
+  })
+  postToPortal('hf:llm-config-request')
 }
 
 export function loadLLMConfig(): LLMConfig {
-  const fromPortalPreview = queryParamConfig()
-  if (fromPortalPreview) return fromPortalPreview
+  if (IS_PORTAL_PREVIEW) return previewConfig ?? DEMO_CONFIG
 
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return DEMO_CONFIG
-    const parsed = JSON.parse(raw) as Partial<LLMConfig>
-    if (parsed.mode !== 'byok' || !parsed.provider || !parsed.apiKey) return DEMO_CONFIG
-    return { ...DEMO_CONFIG, ...parsed, mode: 'byok' }
+    return asByokConfig(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')) ?? DEMO_CONFIG
   } catch {
     return DEMO_CONFIG
   }
@@ -87,7 +88,11 @@ export function onLLMConfigChange(listener: () => void): () => void {
     if (e.key === null || e.key === STORAGE_KEY) listener()
   }
   window.addEventListener('storage', handler)
-  return () => window.removeEventListener('storage', handler)
+  previewListeners.add(listener)
+  return () => {
+    window.removeEventListener('storage', handler)
+    previewListeners.delete(listener)
+  }
 }
 
 /** The BYOK request headers for the current config ({} in demo mode). */

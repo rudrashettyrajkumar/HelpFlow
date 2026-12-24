@@ -3,7 +3,7 @@
 exercised live by `sql/assert_users_trials.sql` against Supabase."""
 
 from datetime import UTC, datetime
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import asyncpg
 import pytest
@@ -122,3 +122,29 @@ async def test_load_user_raises_auth_unavailable_on_store_outage():
         pytest.raises(AuthUnavailable),
     ):
         await load_user("user-1")
+
+
+async def test_password_hashing_does_not_block_the_event_loop():
+    """Regression: hashing ran on the loop, so a burst of logins froze every
+    other request and open chat stream."""
+    import asyncio
+    import threading
+
+    loop_thread = threading.get_ident()
+    seen = []
+
+    def slow_verify(password, stored):
+        seen.append(threading.get_ident())
+        return False
+
+    with (
+        patch("backend.services.users.supabase_client.fetchrow", AsyncMock(return_value=None)),
+        patch("backend.services.users._decoy_hash", lambda: "x"),
+        patch("backend.services.users.verify_password", slow_verify),
+    ):
+        results = await asyncio.gather(
+            *(authenticate("a@b.com", "password123") for _ in range(3)), return_exceptions=True
+        )
+    assert all(isinstance(r, InvalidCredentials) for r in results)
+    assert len(seen) == 3  # an unknown email still does the hashing work (timing)
+    assert loop_thread not in seen

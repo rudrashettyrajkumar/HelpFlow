@@ -10,12 +10,14 @@ from fastapi import HTTPException
 from backend.middleware.tenant_auth import require_admin_tenant
 from backend.utils.security import issue_jwt
 
+_TENANT_ID = "11111111-1111-4111-8111-111111111111"
+
 
 async def test_admin_token_bypasses_ownership_for_any_tenant():
     tenant_id = await require_admin_tenant(
-        authorization="Bearer test-admin-token", x_tenant_id="some-tenant"
+        authorization="Bearer test-admin-token", x_tenant_id=_TENANT_ID
     )
-    assert tenant_id == "some-tenant"
+    assert tenant_id == _TENANT_ID
 
 
 async def test_missing_tenant_header_is_400():

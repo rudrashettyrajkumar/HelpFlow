@@ -147,14 +147,14 @@ deployment for your business — that's this screen. No hard paywall, just an ho
 
 **Do:** Show the warm gate screen (name/photo/LinkedIn/WhatsApp/email + short form).
 Optionally submit it live and cut to the Slack DM landing (this is the same WF-P
-workflow that generates real leads from real visitors).
+workflow that handles leads from visitors).
 
 ---
 
 ## Closing line (4:10–4:20)
 
 **Say:** "That's HelpFlow — grounded answers when it knows, a real human when it
-doesn't, and you can go verify all of it yourself right now at `<PORTAL_URL>`."
+doesn't, and you can go verify all of it yourself with the link below this video."
 
 ---
 

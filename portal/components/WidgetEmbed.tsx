@@ -1,24 +1,49 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 import { WIDGET_URL } from '@/lib/config'
+import { loadLLMConfig } from '@/lib/llmConfig'
 
 type Props = {
   widgetKey: string
   /** Defaults to `auto` (follows OS) — same default as embed.js itself. */
   theme?: 'light' | 'dark' | 'auto'
-  /** base64url `llmConfig` handoff for the wizard's preview step (spec Req 3
-   * step 4) — see widget/src/lib/llmConfig.ts's design note. Omit for the
-   * public landing demo (always runs on the seeded tenant's own demo mode). */
-  llmConfigParam?: string | null
+  /** Setup wizard only: let the widget use the owner's Model Studio settings.
+   * Leave off for the public demo, which always runs in demo mode. */
+  preview?: boolean
 }
 
-/** Injects the REAL embed.js loader exactly as a client's site would (spec
- * Req 1: "the LIVE widget embedded over the seeded demo tenant") — not a
- * mock. Mirrors widget/public/demo.html's own script-injection pattern so
+function widgetFrames(): HTMLIFrameElement[] {
+  return Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe[title="Chat widget"]'))
+}
+
+/** Injects the REAL embed.js loader exactly as a client's site would, not a
+ * mock. Same script-injection pattern as widget/public/demo.html, so
  * `document.currentScript` resolves correctly inside embed.js. */
-export function WidgetEmbed({ widgetKey, theme = 'auto', llmConfigParam }: Props) {
-  const containerRef = useRef<HTMLDivElement>(null)
+export function WidgetEmbed({ widgetKey, theme = 'auto', preview = false }: Props) {
+  const router = useRouter()
+
+  useEffect(() => {
+    if (!preview) return
+    const widgetOrigin = new URL(WIDGET_URL).origin
+    const onMessage = (event: MessageEvent) => {
+      // The reply contains an API key: answer only our widget, in our own frame.
+      if (event.origin !== widgetOrigin) return
+      const frame = widgetFrames().find((f) => f.contentWindow === event.source)
+      if (!frame) return
+      if (event.data?.type === 'hf:llm-config-request') {
+        frame.contentWindow?.postMessage(
+          { type: 'hf:llm-config', config: loadLLMConfig() },
+          widgetOrigin,
+        )
+      } else if (event.data?.type === 'hf:open-model-studio') {
+        router.push('/app/studio')
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [preview, router])
 
   useEffect(() => {
     if (!widgetKey) return
@@ -26,15 +51,15 @@ export function WidgetEmbed({ widgetKey, theme = 'auto', llmConfigParam }: Props
     script.src = `${WIDGET_URL}/embed.js`
     script.setAttribute('data-key', widgetKey)
     script.setAttribute('data-theme', theme)
-    if (llmConfigParam) script.setAttribute('data-llm-config', llmConfigParam)
+    if (preview) script.setAttribute('data-preview', '')
     document.body.appendChild(script)
     return () => {
       script.remove()
       // embed.js appends its own iframe straight to <body> — clean it up on
       // unmount/re-key so switching workspaces never stacks widgets.
-      document.querySelectorAll('iframe[title="Chat widget"]').forEach((el) => el.remove())
+      widgetFrames().forEach((el) => el.remove())
     }
-  }, [widgetKey, theme, llmConfigParam])
+  }, [widgetKey, theme, preview])
 
-  return <div ref={containerRef} aria-hidden="true" />
+  return null
 }

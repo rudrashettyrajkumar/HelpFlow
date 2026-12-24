@@ -21,8 +21,9 @@ trivially testable for the leak-grep requirement.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from backend.llm import catalog
 
@@ -42,7 +43,20 @@ class Selection:
 
     provider: str
     model: str
-    api_key: str
+    api_key: str = field(repr=False)  # never printed, even by accident
+
+
+# Providers echo keys in part ("Incorrect API key provided: sk-ab***yz").
+_KEY_LIKE = re.compile(r"\b(?:sk|gsk|AIza)[-_]?[\w*.\-]{4,}")
+
+
+def describe_error(exc: BaseException, selection: Selection) -> str:
+    """Provider error text that is safe to log, store or show: no key, whole or
+    in part, and no more than 300 characters."""
+    text = f"{type(exc).__name__}: {exc}"
+    if selection.api_key:
+        text = text.replace(selection.api_key, "[key]")
+    return _KEY_LIKE.sub("[key]", text)[:300]
 
 
 @dataclass(frozen=True)

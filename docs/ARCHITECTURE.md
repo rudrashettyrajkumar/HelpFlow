@@ -41,7 +41,7 @@ didn't cover.
 |---|---|
 | Sign up → paste your site → chat with it in ~2 minutes | Self-serve product packaging |
 | **Demo mode** on shared free-tier keys, with honest "the free tier ran out today — get your own free key" messaging | Cost-aware production design |
-| **BYOK Model Studio**: pick Groq/OpenRouter free open-source models, or paid OpenAI/Gemini/OpenRouter/Anthropic — keys never leave the browser | Multi-provider LLM engineering, security-conscious key handling |
+| **BYOK Model Studio**: pick Groq/OpenRouter free open-source models, or paid OpenAI/Gemini/OpenRouter/Anthropic — keys are stored only in the browser | Multi-provider LLM engineering, security-conscious key handling |
 | **LangChain + LangGraph** agent graph with a deterministic escalation node | Modern agent-framework fluency (the stack clients ask for by name) |
 | 2 trial workspaces → premium gate → "contact Raj" (LinkedIn/WhatsApp) captured as a lead via n8n | The demo literally generates freelance leads |
 | Answers only from the client's real website, with citations | Grounded RAG, no hallucination (the #1 client fear) |
@@ -216,39 +216,40 @@ it both ways and can tell you when a framework earns its keep."*
 | Tier | Whose key | Models | Limits |
 |---|---|---|---|
 | **Demo mode** (default, zero setup) | Raj's env keys — Groq + OpenRouter **free-tier open-source models ONLY** (hard rule) | env: `DEMO_REWRITER_MODEL`, `DEMO_ANSWERER_MODEL`, `DEMO_EMBED_MODEL` | Shared **global daily budget** (`hf:demo:{yyyymmdd}:{role}` counters; env caps). Exhausted → friendly explainer, never a raw 429 |
-| **Free BYOK** | User's Groq and/or OpenRouter key (both genuinely free, no card) | Curated free open-source catalog (§4.2): Nemotron 3 Ultra/Super/Nano, GPT-OSS 120B, Llama 3.3 70B, Gemma 4, Qwen3-Next + NVIDIA free embedder | Provider's own free-tier limits (surfaced in the UI: Groq ≈30 req/min · 1K/day; OpenRouter `:free` ≈20 req/min · 50–200/day) |
+| **Free BYOK** | User's Groq and/or OpenRouter key (both genuinely free, no card) | Curated free open-source catalog (§4.2): GPT-OSS, Gemma 4, Nemotron + NVIDIA free embedder | Provider's own free-tier limits (surfaced in the UI: Groq ≈30 req/min · 1K/day; OpenRouter `:free` ≈20 req/min · 50–200/day) |
 | **Paid BYOK** | User's OpenRouter (with credit) / OpenAI / Gemini / Anthropic key | Full curated picker per provider + custom-model-id escape hatch on OpenRouter | User's own billing; no HelpFlow-side model cap |
 
 Independent of tier, every account has the **2-trial-workspaces gate** (§5.3) — BYOK does
 not bypass it (the scarcity is what routes serious users to Raj). Trial caps
 (pages/messages) are env-tunable and generous enough for a real evaluation.
 
-### 4.2 The catalog (`backend/llm/catalog.py` — ported from DocChat v3, refreshed July 2026)
+### 4.2 The catalog (`backend/llm/catalog.py` — ported from DocChat v3, refreshed December 2026)
 
 One static, typed registry serves backend AND UI: `GET /api/models` returns it verbatim;
 the Model Studio renders provider cards, accuracy meters (1–5 editorial tiers, not rotting
 benchmark numbers), speed/cost/context chips, and "how to get a key in 4 steps" straight
 from it. Adding a model here is the only change needed end-to-end.
 
-Verified against live provider pages **July 10, 2026** (free lineups rot — the `notes`
-field carries caveats):
+Groq and OpenRouter ids checked against the live lists on **2026-12-24**. Providers retire
+models at short notice, so `python -m backend.scripts.check_models` repeats that check, weekly in CI:
 
 | Provider | Kind | Chat models (headliners) | Embeddings |
 |---|---|---|---|
-| **Groq** | free (no card) | `llama-3.3-70b-versatile` ★rec (1K req/day) · `openai/gpt-oss-120b` (acc 4) · `openai/gpt-oss-20b` · `qwen/qwen3-32b` · `llama-3.1-8b-instant` (14.4K req/day) | — (none; UI says so) |
-| **OpenRouter** | freemium | **`nvidia/nemotron-3-ultra-550b-a55b:free`** (acc 5, 1M ctx — open frontier reasoner, June 2026) · `nvidia/nemotron-3-super-120b-a12b:free` ★rec (acc 4, 1M ctx) · `nvidia/nemotron-3-nano-30b-a3b:free` (fast) · `openai/gpt-oss-120b:free` · `meta-llama/llama-3.3-70b-instruct:free` · `google/gemma-4-31b-it:free` · `qwen/qwen3-next-80b-a3b-instruct:free` (+ custom id escape hatch) | `nvidia/llama-nemotron-embed-vl-1b-v2:free` ★rec (768-dim Matryoshka, $0) · `qwen/qwen3-embedding-0.6b` · `openai/text-embedding-3-small` |
-| **Gemini** | freemium | `gemini-3.5-flash` ★rec (free tier) · `gemini-2.5-pro` · `gemini-2.5-flash` · `gemini-3.1-flash-lite` | `gemini-embedding-001` (768) |
-| **OpenAI** | paid | `gpt-5.5` · `gpt-5.4` · `gpt-5.4-mini` ★rec · `gpt-4.1` (1M ctx) · `gpt-4o-mini` | `text-embedding-3-small` ★rec · `text-embedding-3-large` |
-| **Anthropic** | paid | `claude-fable-5` · `claude-opus-4-8` · `claude-sonnet-5` ★rec · `claude-haiku-4-5-20251001` | — |
+| **Groq** | free (no card) | `openai/gpt-oss-120b` ★rec · `openai/gpt-oss-20b` | — (none; UI says so) |
+| **OpenRouter** | freemium | `google/gemma-4-31b-it:free` ★rec · `nvidia/nemotron-3-ultra-550b-a55b:free` · `nvidia/nemotron-3.5-super-vl:free` · `nvidia/nemotron-3.5-lightning:free` · `google/gemma-4-26b-a4b-it:free` (+ custom id escape hatch) | `nvidia/nemotron-3.5-embed-1b:free` ★rec (768 of 2048 dims, $0) · `qwen/qwen3-embedding-4b` · `openai/text-embedding-3-small` |
+| **Gemini** | freemium | `gemini-3.8-flash` ★rec · `gemini-3.5-flash-lite` | `gemini-embedding-001` (768) |
+| **OpenAI** | paid | `gpt-6-luna` ★rec · `gpt-6-sol` · `gpt-5.5` | `text-embedding-3-small` ★rec · `text-embedding-3-large` |
+| **Anthropic** | paid | `claude-sonnet-5-6` ★rec · `claude-haiku-5-5` · `claude-opus-5-6` · `claude-fable-5-2` | — |
 
 `EMBED_PROVIDERS = (openrouter, openai, gemini)` — Groq and Anthropic ship no embedder,
 and the UI explains it ("pair your Groq key with a free OpenRouter key for embeddings").
 
 ### 4.3 Demo mode — free open-source only, honest when exhausted (Raj hard rule)
 
-- Demo models (env, current picks): rewriter+answerer `groq/llama-3.3-70b-versatile`
-  (reliable citer, roomiest free tier), failover `openrouter/nvidia/nemotron-3-super-120b-a12b:free`;
-  embeddings `openrouter/nvidia/llama-nemotron-embed-vl-1b-v2:free` (Groq has no embedder —
+- Demo models (all set in `backend/utils/config.py`, env overrides): rewriter+answerer
+  `groq/openai/gpt-oss-120b`, then `DEMO_FALLBACK_MODELS` in order
+  (`openrouter/google/gemma-4-31b-it:free`, `groq/openai/gpt-oss-20b`);
+  embeddings `openrouter/nvidia/nemotron-3.5-embed-1b:free` (Groq has no embedder —
   OpenRouter's scarcer daily quota is reserved for embeds). **Never a paid or proprietary
   model on Raj's keys.**
 - **Global daily budget** in Redis: `hf:demo:{yyyymmdd}:chat` and `:embed`, env caps
@@ -257,7 +258,7 @@ and the UI explains it ("pair your Groq key with a free OpenRouter key for embed
   > *"HelpFlow's demo runs on shared free-tier keys (Groq + OpenRouter's free open-source
   > models) — and today's shared quota is used up. It resets at midnight UTC. Or skip the
   > wait: get your own free key in ~2 minutes — no credit card — at console.groq.com or
-  > openrouter.ai, and paste it in Model Studio. Your key never leaves your browser."*
+  > openrouter.ai, and paste it in Model Studio. Your key is stored only in your browser."*
   with buttons: `Get a Groq key` · `Get an OpenRouter key` · `Open Model Studio`. The
   widget/portal render this as a designed card (E7/E8) — this exact honesty is a selling
   point, spec'd, not an afterthought.
@@ -279,7 +280,9 @@ and the UI explains it ("pair your Groq key with a free OpenRouter key for embed
   Widgets embedded on third-party sites and WhatsApp serve end customers who have no
   headers → those run **demo mode**. A production deployment would store tenant keys in a
   server-side vault (Supabase Vault / KMS) — deliberately out of scope for a public demo
-  where "your key never touches my server" is the stronger trust story.
+  where not storing keys at all is the simpler story. Keys do transit the server on each
+  request; never claim otherwise in UI copy. The portal preview passes the config to the
+  widget with an origin-checked `postMessage`, never in a URL.
 
 ### 4.5 One embedding space per tenant (ported from DocChat v3)
 
@@ -374,10 +377,17 @@ owner per transition, every transition a guarded UPDATE. v2 changes nothing here
 
 ### 5.5 Dashboard access — RLS + masked views (as built in E1, extended in E5)
 
-Console reads only tenant-scoped masked views on the anon key (`v_conversations`,
-`v_funnel`, `v_gaps`, `v_events`); service key exists only in FastAPI + n8n. E5 adds
-tenant-ownership scoping (a user sees only workspaces where `owner_user_id = their id`)
-enforced in the FastAPI layer (JWT → owned tenant ids) — RLS views stay the read path.
+**Changed by `sql/007` (security fix).** The console reads through FastAPI only:
+`GET /conversations` and `GET /admin/analytics`, both behind `require_admin_tenant`
+(JWT → owned tenant, wrong owner → 404). FastAPI queries the masked views
+(`v_conversations`, `v_funnel`, `v_events`, `v_gap_clusters`) with an explicit tenant
+predicate over its privileged connection. The browser holds no Supabase key.
+
+Before this, the portal read the views directly with the public anon key. The views run
+as their owner and have no tenant predicate, so that key could read every tenant. 007
+revokes `anon`/`authenticated` on all views and tables, makes the views
+`security_invoker`, and stops default privileges from granting future tables.
+`sql/assert_no_public_access.sql` proves it.
 
 ### 5.6 Support ethics & safety (README-visible, non-negotiable — v1 §5.4 + BYOK honesty)
 
@@ -475,7 +485,7 @@ transitions. The UI epics MUST invoke the `ui-ux-pro-max`/`dataviz` skills befor
 screens/charts. Every state — empty, loading, error, demo-exhausted, trial-gate — is a
 designed moment, not an apology.
 
-### 8.1 Portal (Next.js 14 App Router on Vercel) — E8 + E9, the biggest surface
+### 8.1 Portal (Next.js 16 App Router on Vercel) — E8 + E9, the biggest surface
 
 - **Landing** (public): hero with a LIVE embedded widget over a seeded demo tenant
   ("ask it anything about this fake company"), the three-tier explainer, architecture
@@ -516,7 +526,7 @@ Last-Event-ID, mobile-first, host-CSS isolated) **plus v2 states**: the `notice`
 | Vectors | Qdrant Cloud (existing cluster) | Free | ₹0 | `helpflow_chunks` |
 | DB | Supabase Postgres | Free | ₹0 | app tables + `n8n` schema + users/leads |
 | Cache/limits | Upstash Redis (existing) | Free | ₹0 | `hf:` prefix: rate + demo budget + embedsig + wa dedup |
-| Portal+console | Vercel | Free | ₹0 | Next.js 14 |
+| Portal+console | Vercel | Free | ₹0 | Next.js 16 |
 | Widget | Cloudflare Pages | Free | ₹0 | embed.js + iframe app + demo.html |
 | Alerts+leads | Slack + Gmail | Free | ₹0 | n8n notifications to Raj |
 | WhatsApp (opt) | Meta Cloud API test number | Free | ₹0 | E11 |
@@ -566,9 +576,9 @@ helpflow/
 │               normalize-wa.js · dedup.js · verify-signature.js
 ├── sql/        001_schema.sql · 002_views_rls.sql · 003_users_trials.sql★
 ├── widget/     Vite + React bubble + embed.js + demo.html
-├── portal/     ★ Next.js 14 — landing · auth · wizard · Model Studio · console (was console/)
+├── portal/     ★ Next.js 16 — landing · auth · wizard · Model Studio · console (was console/)
 ├── scripts/    export-workflows.mjs · check-sync.mjs · apply-sql.sh
-└── Dockerfile · requirements.txt · .env.example · README.md · CASE-STUDY.md · CLAUDE.md
+└── Dockerfile · requirements.txt + *.lock · .env.example · README.md · CASE-STUDY.md · CLAUDE.md
 ```
 
 ---

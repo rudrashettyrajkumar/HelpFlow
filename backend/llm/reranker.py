@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -33,21 +34,33 @@ _log = logging.getLogger("helpflow.reranker")
 
 _ranker: Any = None
 _ranker_failed = False  # remember a failed init; don't retry every turn
+_load_lock = threading.Lock()
 
 
 def _get_ranker() -> Any:
-    """Lazily build the FlashRank ranker; None when unavailable (degrade)."""
-    global _ranker, _ranker_failed
-    if _ranker is not None or _ranker_failed:
-        return _ranker
-    try:
-        from flashrank import Ranker
+    """Build the FlashRank ranker once; None when unavailable (degrade).
 
-        _ranker = Ranker(max_length=512)  # default tiny model, downloaded once
-    except Exception as exc:  # noqa: BLE001 — missing dep/model is a degrade, not a break
-        _ranker_failed = True
-        _log.warning("flashrank unavailable; rerank disabled", extra={"reason": repr(exc)})
-    return _ranker
+    Blocking: it reads the model, and downloads it if it is not on disk. Call it
+    from a worker thread.
+    """
+    global _ranker, _ranker_failed
+    with _load_lock:
+        if _ranker is not None or _ranker_failed:
+            return _ranker
+        try:
+            from flashrank import Ranker
+
+            _ranker = Ranker(max_length=512, cache_dir=get_settings().RERANK_CACHE_DIR)
+        except Exception as exc:  # noqa: BLE001 — missing dep/model is a degrade, not a break
+            _ranker_failed = True
+            _log.warning(f"flashrank unavailable; rerank disabled: {exc!r}")
+        return _ranker
+
+
+async def warm_up() -> None:
+    """Load the model at startup, so no visitor waits for it."""
+    if get_settings().RERANK_ENABLED:
+        await asyncio.to_thread(_get_ranker)
 
 
 def _score(question: str, chunks: list[RetrievedChunk]) -> list[tuple[int, float]]:
@@ -72,7 +85,7 @@ async def rerank(question: str, chunks: list[RetrievedChunk]) -> list[RetrievedC
     settings = get_settings()
     if not chunks:
         return chunks
-    if not settings.RERANK_ENABLED or _get_ranker() is None:
+    if not settings.RERANK_ENABLED or await asyncio.to_thread(_get_ranker) is None:
         return chunks
     try:
         scored = await asyncio.to_thread(_score, question, chunks)

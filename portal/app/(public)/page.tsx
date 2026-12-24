@@ -100,8 +100,8 @@ export default function LandingPage() {
           <div className="mb-10 text-center">
             <h2 className="text-3xl font-extrabold tracking-tight">Three honest tiers</h2>
             <p className="mx-auto mt-2 max-w-xl text-foreground-muted">
-              Start free, no card. Bring your own key whenever you want more control — your
-              key never touches our servers.
+              Start free, no card. Bring your own key whenever you want more control. It
+              is stored only in your browser, and our server never saves or logs it.
             </p>
           </div>
           <div className="grid gap-5 sm:grid-cols-3">
@@ -122,7 +122,7 @@ export default function LandingPage() {
               tagline="Your own free key, no card"
               points={[
                 'Bring a Groq and/or OpenRouter key — genuinely free',
-                'Curated open-source models: Nemotron, Llama 3.3, GPT-OSS, Qwen3',
+                'Curated open-source models: GPT-OSS, Gemma 4, Nemotron',
                 'Your quota, not a shared one — no rate-limit surprises',
               ]}
             />

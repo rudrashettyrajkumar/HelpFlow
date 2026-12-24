@@ -3,14 +3,14 @@
 import { useState } from 'react'
 import { ChevronDown, FileQuestion, Lightbulb } from 'lucide-react'
 import { Glass } from './Glass'
-import type { VGapCluster } from '@/lib/supabase'
+import type { GapCluster } from '@/lib/types'
 
 /** The Gap Report — "docs to write next", ranked by frequency (dataviz
  * skill: compare-magnitude job → sequential single hue, direct labels,
  * selective — spec E9 Req 4, the analytics hero). Bars are relative to the
  * top theme, not an absolute scale: the story is "write this doc first",
  * not exact counts. */
-export function GapReport({ clusters }: { clusters: VGapCluster[] }) {
+export function GapReport({ clusters }: { clusters: GapCluster[] }) {
   const [openTheme, setOpenTheme] = useState<string | null>(null)
   const maxFrequency = Math.max(1, ...clusters.map((c) => c.frequency))
 

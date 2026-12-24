@@ -395,7 +395,7 @@ async def test_byok_llm_unavailable_emits_key_invalid_notice():
     tenant = _tenant()
     conversation = _conversation()
     background_tasks = BackgroundTasks()
-    cfg = RunConfig(chat=Selection(provider="groq", model="llama-3.3-70b-versatile", api_key="bad"))
+    cfg = RunConfig(chat=Selection(provider="groq", model="openai/gpt-oss-120b", api_key="bad"))
 
     rw = Rewrite(route="retrieve", queries=["q"], handoff_reason=None, intent="question")
     result = RetrievalResult(chunks=[], low_relevance=False)

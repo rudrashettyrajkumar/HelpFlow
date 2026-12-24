@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { proxyToBackend } from '@/lib/server-proxy'
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
-  return proxyToBackend(request, `/conversations/${params.id}/reply`)
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  return proxyToBackend(request, `/conversations/${encodeURIComponent(id)}/reply`)
 }

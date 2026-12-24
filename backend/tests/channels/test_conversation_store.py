@@ -135,14 +135,14 @@ async def test_guarded_transition_is_a_safe_no_op_when_status_already_moved():
 async def test_get_tenant_parses_widget_config_json_string():
     async def fake_fetchrow(query, *args):
         return {
-            "id": "tenant-1",
+            "id": "11111111-1111-4111-8111-111111111111",
             "name": "Acme",
             "widget_config": '{"tone": "playful"}',
             "sensitive_intents": [],
         }
 
     with patch("backend.utils.supabase_client.fetchrow", fake_fetchrow):
-        tenant = await conversation_store.get_tenant("tenant-1")
+        tenant = await conversation_store.get_tenant("11111111-1111-4111-8111-111111111111")
 
     assert tenant["widget_config"] == {"tone": "playful"}
 
@@ -152,6 +152,6 @@ async def test_get_tenant_returns_none_when_missing():
         return None
 
     with patch("backend.utils.supabase_client.fetchrow", fake_fetchrow):
-        tenant = await conversation_store.get_tenant("missing-tenant")
+        tenant = await conversation_store.get_tenant("11111111-1111-4111-8111-111111111111")
 
     assert tenant is None

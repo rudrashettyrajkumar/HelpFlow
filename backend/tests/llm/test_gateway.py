@@ -46,7 +46,7 @@ def _no_demo_budget_limit(monkeypatch):
     monkeypatch.setattr(demo_budget, "check_and_increment", AsyncMock(return_value=None))
 
 
-def _byok_cfg(provider="openrouter", model="nvidia/nemotron-3-nano-30b-a3b:free"):
+def _byok_cfg(provider="openrouter", model="nvidia/nemotron-3.5-lightning:free"):
     return RunConfig(chat=Selection(provider=provider, model=model, api_key="user-key"))
 
 
@@ -68,7 +68,7 @@ async def test_byok_chat_failure_raises_after_exactly_one_attempt(monkeypatch):
 
     assert len(calls) == 1  # BYOK: no server-side fallback
     assert calls[0] == cfg.chat
-    assert "nemotron-3-nano" in exc_info.value.user_detail
+    assert "nemotron-3.5-lightning" in exc_info.value.user_detail
 
 
 async def test_byok_never_touches_the_demo_budget(monkeypatch):
@@ -87,9 +87,9 @@ async def test_byok_never_touches_the_demo_budget(monkeypatch):
 
 
 async def test_demo_mode_fails_over_to_the_second_deployment(monkeypatch):
-    primary = Selection(provider="groq", model="llama-3.3-70b-versatile", api_key="groq-key")
+    primary = Selection(provider="groq", model="openai/gpt-oss-120b", api_key="groq-key")
     fallback = Selection(
-        provider="openrouter", model="nvidia/nemotron-3-super-120b-a12b:free", api_key="or-key"
+        provider="openrouter", model="google/gemma-4-31b-it:free", api_key="or-key"
     )
     monkeypatch.setattr(factory, "demo_chain", lambda role: [primary, fallback])
 
@@ -106,9 +106,9 @@ async def test_demo_mode_fails_over_to_the_second_deployment(monkeypatch):
 
 async def test_demo_mode_all_deployments_failing_raises_unavailable(monkeypatch):
     chain = [
-        Selection(provider="groq", model="llama-3.3-70b-versatile", api_key="groq-key"),
+        Selection(provider="groq", model="openai/gpt-oss-120b", api_key="groq-key"),
         Selection(
-            provider="openrouter", model="nvidia/nemotron-3-super-120b-a12b:free", api_key="or-key"
+            provider="openrouter", model="google/gemma-4-31b-it:free", api_key="or-key"
         ),
     ]
     monkeypatch.setattr(factory, "demo_chain", lambda role: chain)
@@ -147,7 +147,7 @@ async def test_stream_holds_semaphore_and_raises_stream_interrupted_mid_stream(m
         ),
     )
     monkeypatch.setattr(factory, "demo_chain", lambda role: [
-        Selection(provider="groq", model="llama-3.3-70b-versatile", api_key="k")
+        Selection(provider="groq", model="openai/gpt-oss-120b", api_key="k")
     ])
 
     tokens = []
@@ -157,3 +157,42 @@ async def test_stream_holds_semaphore_and_raises_stream_interrupted_mid_stream(m
 
     assert tokens == ["hel", "lo"]
     assert exc_info.value.partial_tokens == ["hel", "lo"]
+
+
+# ----------------------------------------------------------- provider errors never carry a key
+
+_SECRET = "sk-proj-AbCdEfGh0123456789"
+
+
+@pytest.mark.parametrize("echo", [_SECRET, "sk-proj-********6789", "gsk_abcd****wxyz"])
+@pytest.mark.parametrize("streaming", [False, True])
+async def test_a_key_echoed_by_the_provider_is_not_logged_or_shown(
+    monkeypatch, caplog, echo, streaming
+):
+    """Regression: the raw provider exception, which can quote the key, was logged."""
+    error = RuntimeError(f"401 Incorrect API key provided: {echo}. Check your account.")
+    monkeypatch.setattr(
+        factory, "build_chat_model", lambda *a, **k: _FakeChatModel(invoke_exc=error)
+    )
+    if streaming:
+
+        class _Failing:
+            async def astream(self, messages):
+                raise error
+                yield  # pragma: no cover — makes this an async generator
+
+        monkeypatch.setattr(factory, "build_chat_model", lambda *a, **k: _Failing())
+    cfg = RunConfig(chat=Selection(provider="openai", model="m", api_key=_SECRET))
+    messages = [{"role": "user", "content": "hi"}]
+
+    with pytest.raises(gateway.LLMUnavailable) as caught:
+        if streaming:
+            [token async for token in gateway.stream("answer", messages, cfg)]
+        else:
+            await gateway.complete("answer", messages, cfg)
+
+    logged = " ".join(repr(record.__dict__) for record in caplog.records)
+    for text in (logged, str(caught.value), caught.value.user_detail, repr(cfg)):
+        assert echo not in text
+        assert _SECRET not in text
+    assert "401 Incorrect API key" in caught.value.user_detail  # still useful

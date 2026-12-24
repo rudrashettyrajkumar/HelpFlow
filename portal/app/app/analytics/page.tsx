@@ -7,18 +7,13 @@ import { Glass } from '@/components/Glass'
 import { KpiTiles } from '@/components/KpiTiles'
 import { VolumeChart } from '@/components/VolumeChart'
 import { WorkspacePicker } from '@/components/WorkspacePicker'
-import {
-  fetchConversations,
-  fetchEvents,
-  fetchFunnel,
-  fetchGapClusters,
-} from '@/lib/supabase'
-import type { VConversation, VEvent, VFunnel, VGapCluster } from '@/lib/supabase'
+import { fetchAnalytics, fetchConversations } from '@/lib/api'
+import type { Analytics, ConversationEvent, ConversationSummary } from '@/lib/types'
 import { useActiveWorkspace } from '@/lib/useActiveWorkspace'
 
 const VOLUME_WINDOW_DAYS = 14
 
-function bucketByDay(conversations: VConversation[]): { day: string; count: number }[] {
+function bucketByDay(conversations: ConversationSummary[]): { day: string; count: number }[] {
   const today = new Date()
   const buckets = new Map<string, number>()
   for (let i = VOLUME_WINDOW_DAYS - 1; i >= 0; i--) {
@@ -38,9 +33,9 @@ function bucketByDay(conversations: VConversation[]): { day: string; count: numb
 
 /** Average minutes from `escalated` to the first `agent_joined` per
  * conversation — no view exposes this directly, so it's computed here from
- * `v_events` (spec E9 Req 4's 4th KPI tile, honestly derived from existing
+ * the recent events (spec E9 Req 4's 4th KPI tile, honestly derived from existing
  * data rather than a new SQL column). */
-function avgFirstResponseMinutes(events: VEvent[]): number | null {
+function avgFirstResponseMinutes(events: ConversationEvent[]): number | null {
   const escalatedAt = new Map<string, number>()
   const joinedAt = new Map<string, number>()
   for (const e of events) {
@@ -63,31 +58,21 @@ function avgFirstResponseMinutes(events: VEvent[]): number | null {
 
 export default function AnalyticsPage() {
   const { workspaces, activeId, setActiveId, error: wsError } = useActiveWorkspace()
-  const [conversations, setConversations] = useState<VConversation[] | null>(null)
-  const [funnel, setFunnel] = useState<VFunnel | null>(null)
-  const [events, setEvents] = useState<VEvent[] | null>(null)
-  const [clusters, setClusters] = useState<VGapCluster[] | null>(null)
+  const [conversations, setConversations] = useState<ConversationSummary[] | null>(null)
+  const [analytics, setAnalytics] = useState<Analytics | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!activeId) return
     setConversations(null)
-    setFunnel(null)
-    setEvents(null)
-    setClusters(null)
-    Promise.all([
-      fetchConversations(activeId),
-      fetchFunnel(activeId),
-      fetchEvents(activeId),
-      fetchGapClusters(activeId),
-    ])
-      .then(([c, f, e, g]) => {
+    setAnalytics(null)
+    setError(null)
+    Promise.all([fetchConversations(activeId), fetchAnalytics(activeId)])
+      .then(([c, a]) => {
         setConversations(c)
-        setFunnel(f)
-        setEvents(e)
-        setClusters(g)
+        setAnalytics(a)
       })
-      .catch(() => setError("Couldn't load analytics — check the Supabase anon key config."))
+      .catch(() => setError("Couldn't load analytics right now. Please try again."))
   }, [activeId])
 
   if (wsError) {
@@ -114,7 +99,7 @@ export default function AnalyticsPage() {
     )
   }
 
-  const loading = !conversations || !events || !clusters
+  const loading = !conversations || !analytics
 
   return (
     <div className="space-y-5">
@@ -135,16 +120,16 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {!loading && !error && conversations && events && clusters && (
+      {!loading && !error && conversations && analytics && (
         <>
           <KpiTiles
-            total={funnel?.total ?? conversations.length}
-            deflectionPct={funnel?.deflection_rate != null ? funnel.deflection_rate * 100 : null}
-            escalated={funnel?.escalated ?? 0}
-            avgFirstResponseMinutes={avgFirstResponseMinutes(events)}
+            total={analytics.funnel?.total ?? conversations.length}
+            deflectionPct={analytics.funnel?.deflection_rate != null ? analytics.funnel.deflection_rate * 100 : null}
+            escalated={analytics.funnel?.escalated ?? 0}
+            avgFirstResponseMinutes={avgFirstResponseMinutes(analytics.events)}
           />
           <VolumeChart data={bucketByDay(conversations)} />
-          <GapReport clusters={clusters} />
+          <GapReport clusters={analytics.gap_clusters} />
         </>
       )}
     </div>
