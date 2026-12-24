@@ -18,11 +18,11 @@ This replaces sections 0, 1, 6 and 10 when Railway, Supabase and n8n are not use
 1. **Neon**: create a project in Singapore, next to the Render service. Copy the connection
    string with connection pooling off. It also holds the vectors (`VECTOR_STORE=pgvector`),
    because Qdrant Cloud asked for a payment card in December 2026.
-2. **Render**: `render.yaml` lists every variable of the `helpflow-api` service. If you make
+2. **Render**: `render.yaml` lists every variable of the `helpflow-demo` service. If you make
    the service by hand instead of from the Blueprint, copy the values from that file, and set
    the health check path to `/livez`.
 3. **Cloudflare Pages** (widget, section 3) and **Vercel** (portal, section 4). The API
-   address is `https://helpflow-api.onrender.com`. The demo widget key is always
+   address is `https://helpflow-demo.onrender.com`. The demo widget key is always
    `acade000-0000-4000-8000-000000000001`.
 4. **GitHub**: add the secrets and the variable listed at the top of
    `.github/workflows/setup-database.yml`, then run that workflow once. It creates the tables

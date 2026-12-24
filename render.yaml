@@ -2,7 +2,7 @@
 # The free plan sleeps after 15 idle minutes; the website shows that it is waking up.
 services:
   - type: web
-    name: helpflow-api
+    name: helpflow-demo
     runtime: docker
     plan: free
     region: singapore              # cannot be changed later; the databases are there too
