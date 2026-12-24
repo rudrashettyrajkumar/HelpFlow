@@ -66,6 +66,25 @@ def test_masked_views_granted_to_anon():
     assert "grant select on v_conversations, v_funnel, v_gaps, v_events to anon" in norm
 
 
+def test_007_removes_every_public_grant_on_the_views():
+    """002/005 grant the views to anon with no tenant predicate; 007 must undo
+    that for every view and for both browser-facing roles. Live proof:
+    sql/assert_no_public_access.sql."""
+    norm = _norm((_SQL_DIR / "007_revoke_public_views.sql").read_text(encoding="utf-8"))
+    views = ("v_conversations", "v_funnel", "v_gaps", "v_events", "v_gap_clusters")
+    assert "array['anon', 'authenticated']" in norm
+    assert f"revoke all on {', '.join(views)} from %i" in norm
+    for view in views:
+        assert re.search(rf"alter view {view}\s+set \(security_invoker = true\)", norm)
+
+
+def test_no_migration_after_007_grants_to_a_browser_role():
+    for path in sorted(_SQL_DIR.glob("0*.sql")):
+        if path.name > "007":
+            norm = _norm(path.read_text(encoding="utf-8"))
+            assert not re.search(r"grant [^;]* to (anon|authenticated|public)", norm), path.name
+
+
 def test_email_mask_function_present():
     norm = _norm(_VIEWS)
     assert "function mask_email" in norm

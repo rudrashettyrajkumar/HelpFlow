@@ -74,7 +74,7 @@ TRIAL_MESSAGES_DAILY=40
 ```
 
 Plus the pre-existing `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `QDRANT_URL`,
-`QDRANT_API_KEY`, `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+`QDRANT_API_KEY`, `SUPABASE_DB_URL`, `SUPABASE_URL`,
 `SUPABASE_SERVICE_KEY`, `UPSTASH_URL`, `UPSTASH_TOKEN`, `ADMIN_TOKEN`, `HANDOFF_TOKEN`,
 `N8N_HANDOFF_URL`, and set `FRONTEND_ORIGIN` to the **exact** widget + portal origins
 (§6 below) — never `*` in prod.
@@ -156,8 +156,6 @@ reply from the console in another tab — the subscribe stream should push it li
    NEXT_PUBLIC_API_URL=https://<fastapi-railway-url>
    NEXT_PUBLIC_WIDGET_URL=https://<widget-cloudflare-pages-url>
    NEXT_PUBLIC_DEMO_TENANT_WIDGET_KEY=<demo tenant id — §5>
-   NEXT_PUBLIC_SUPABASE_URL=<same as SUPABASE_URL>
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=<same as SUPABASE_ANON_KEY>
    NEXT_PUBLIC_RAJ_NAME=Raj
    NEXT_PUBLIC_RAJ_LINKEDIN_URL=<same as RAJ_LINKEDIN_URL>
    NEXT_PUBLIC_RAJ_WHATSAPP_URL=<same as RAJ_WHATSAPP_URL>

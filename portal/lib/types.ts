@@ -115,9 +115,45 @@ export type Source = {
   error: string | null
 }
 
-// --- Console — full transcript (backend/api/conversations.py, spec E9) ---
-// Distinct from Supabase's `VConversation` (lib/supabase.ts, the masked list
-// read) — this is the JWT-owner-scoped FULL-transcript read.
+// --- Console reads (backend/api/conversations.py, spec E9) ---
+// The list carries a masked email and a 140-character preview; the full
+// transcript is a separate request.
+
+export type ConversationSummary = {
+  id: string
+  tenant_id: string
+  channel: string
+  status: 'ai_handling' | 'needs_human' | 'human_assigned' | 'resolved' | 'abandoned'
+  assigned_agent: string | null
+  customer_email: string | null
+  last_message_preview: string | null
+  escalation_reason: string | null
+  last_activity_at: string
+  created_at: string
+}
+
+export type Funnel = {
+  total: number
+  ai_resolved: number
+  escalated: number
+  human_resolved: number
+  deflection_rate: number | null
+}
+
+export type ConversationEvent = { conversation_id: string; type: string; created_at: string }
+
+export type GapCluster = {
+  theme: string
+  frequency: number
+  example_questions: string[]
+  computed_at: string
+}
+
+export type Analytics = {
+  funnel: Funnel | null
+  events: ConversationEvent[]
+  gap_clusters: GapCluster[]
+}
 
 export type ConversationMessage = {
   id: string

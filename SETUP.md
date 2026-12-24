@@ -30,8 +30,8 @@ For each:
 1. **Supabase** → New project → wait for it to provision → Settings → Database → copy
    the **Session pooler** connection string (`SUPABASE_DB_URL` — NOT the direct
    connection, it's IPv6-only on the free tier and won't work here) → Settings → API →
-   copy the Project URL (`SUPABASE_URL`) and the `anon` `public` key
-   (`SUPABASE_ANON_KEY`) and the `service_role` key (`SUPABASE_SERVICE_KEY`).
+   copy the Project URL (`SUPABASE_URL`) and the `service_role` key
+   (`SUPABASE_SERVICE_KEY`). The `anon` key is not used: browsers never talk to Supabase.
 2. **Qdrant Cloud** → Create cluster (free tier, any region) → copy the cluster URL
    (`QDRANT_URL`) and API key (`QDRANT_API_KEY`).
 3. **Upstash** → Create Redis database → REST API tab → copy `UPSTASH_REDIS_REST_URL`
@@ -70,7 +70,6 @@ QDRANT_API_KEY=<from step 1>
 
 SUPABASE_DB_URL=<session pooler string, from step 1>
 SUPABASE_URL=<from step 1>
-SUPABASE_ANON_KEY=<from step 1>
 SUPABASE_SERVICE_KEY=<from step 1>
 
 UPSTASH_URL=<from step 1>
@@ -177,8 +176,6 @@ Edit `portal/.env`:
 NEXT_PUBLIC_API_URL=http://localhost:8000
 NEXT_PUBLIC_WIDGET_URL=http://localhost:5173
 NEXT_PUBLIC_DEMO_TENANT_WIDGET_KEY=<tenant_id from step 4>
-NEXT_PUBLIC_SUPABASE_URL=<same as backend's SUPABASE_URL>
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<same as backend's SUPABASE_ANON_KEY>
 NEXT_PUBLIC_RAJ_NAME=Raj
 NEXT_PUBLIC_RAJ_LINKEDIN_URL=<same as .env, or blank>
 NEXT_PUBLIC_RAJ_WHATSAPP_URL=<same as .env, or blank>

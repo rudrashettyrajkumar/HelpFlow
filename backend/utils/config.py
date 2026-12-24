@@ -83,10 +83,8 @@ class Settings(BaseSettings):
     # ARCHITECTURE §5.2/§3.3), so SUPABASE_DB_URL (the SESSION POOLER connection
     # string) is the load-bearing one — it connects as a privileged role that
     # bypasses RLS, which is exactly the "service-role, server-only" contract.
-    # SUPABASE_URL + the two API keys exist for the console (PostgREST via the
-    # anon key against the masked views) and for schema assertions.
+    # No anon key: browsers never talk to Supabase (sql/007).
     SUPABASE_URL: str | None = None
-    SUPABASE_ANON_KEY: str | None = None
     SUPABASE_SERVICE_KEY: str | None = None
     SUPABASE_DB_URL: str | None = None
 

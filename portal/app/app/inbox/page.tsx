@@ -6,8 +6,8 @@ import { ConversationView } from '@/components/ConversationView'
 import { Glass } from '@/components/Glass'
 import { Inbox } from '@/components/Inbox'
 import { WorkspacePicker } from '@/components/WorkspacePicker'
-import { fetchConversations } from '@/lib/supabase'
-import type { VConversation } from '@/lib/supabase'
+import { fetchConversations } from '@/lib/api'
+import type { ConversationSummary } from '@/lib/types'
 import { useActiveWorkspace } from '@/lib/useActiveWorkspace'
 
 const POLL_MS = 10_000 // spec E9 Req 2: "new escalations arrive live (~10s poll)"
@@ -16,7 +16,7 @@ type Filter = 'all' | 'needs_human' | 'human_assigned' | 'resolved'
 
 export default function InboxPage() {
   const { workspaces, active, activeId, setActiveId, error: wsError } = useActiveWorkspace()
-  const [conversations, setConversations] = useState<VConversation[] | null>(null)
+  const [conversations, setConversations] = useState<ConversationSummary[] | null>(null)
   const [convoError, setConvoError] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -28,7 +28,7 @@ export default function InboxPage() {
         setConversations(rows)
         setConvoError(null)
       })
-      .catch(() => setConvoError("Couldn't load conversations — check the Supabase anon key config."))
+      .catch(() => setConvoError("Couldn't load conversations right now. Please try again."))
   }, [activeId])
 
   useEffect(() => {

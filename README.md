@@ -214,7 +214,7 @@ Full production deploy (Railway/Vercel/Cloudflare/UptimeRobot, numbered checklis
 ```
 backend/    FastAPI brain — llm/ (BYOK factory+gateway), graph/ (LangGraph), agents/,
             ingestion/, api/, services/ (trials, demo budget), prompts/, tests/
-sql/        001-006 migrations · assert_*.sql
+sql/        001-007 migrations · assert_*.sql
 scripts/    apply-sql.sh · export-workflows.mjs · check-sync.mjs
 workflows/  wf-handoff · wf-premium-lead · wf-ops (n8n exports)
 snippets/   n8n Code-node JS — source of truth, checked against workflows/ by check-sync.mjs

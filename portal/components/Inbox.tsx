@@ -1,6 +1,6 @@
 import { Mail } from 'lucide-react'
 import { StageChip } from './StageChip'
-import type { VConversation } from '@/lib/supabase'
+import type { ConversationSummary } from '@/lib/types'
 
 type Filter = 'all' | 'needs_human' | 'human_assigned' | 'resolved'
 
@@ -12,7 +12,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 ]
 
 type Props = {
-  conversations: VConversation[]
+  conversations: ConversationSummary[]
   filter: Filter
   onFilterChange: (f: Filter) => void
   activeConversationId: string | null

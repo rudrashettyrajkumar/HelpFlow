@@ -67,7 +67,10 @@ invariant, not an optimization. Same rule on `escalations.status`.
 ## RLS + masked views (console contract — frozen in E1)
 - RLS ON for all base tables; anon has NO base-table policy (reads denied). The **service-role
   key lives only inside FastAPI + n8n** and bypasses RLS.
-- Console reads ONLY these, tenant-scoped (a tenant can never read another's data):
+- **No browser role (`anon`, `authenticated`) has any grant** (sql/007). Never grant one: the
+  views have no tenant predicate of their own.
+- The console reads through FastAPI (`GET /conversations`, `GET /admin/analytics`), which
+  checks ownership and filters these views by `tenant_id`:
   - `v_conversations` — status, channel, last-message preview, escalation reason,
     `last_activity_at`; **customer_email masked** `j***@x.com`; no raw doc text.
   - `v_funnel` — per-status counts + **deflection rate** = ai_resolved / total.

@@ -1,11 +1,11 @@
 import { Bot, Check, HeartHandshake, UserRound, XCircle } from 'lucide-react'
-import type { VConversation } from '@/lib/supabase'
+import type { ConversationSummary } from '@/lib/types'
 
 // Shared stage colors/labels with the widget's own status handling (spec E9
 // Req 5: "consistent stage colors with the widget") — the frozen enum from
 // helpflow-schema (ai_handling/needs_human/human_assigned/resolved/abandoned).
 const LOOK: Record<
-  VConversation['status'],
+  ConversationSummary['status'],
   { label: string; icon: typeof Bot; cls: string }
 > = {
   ai_handling: { label: 'AI handling', icon: Bot, cls: 'bg-brand/15 text-brand' },
@@ -15,7 +15,7 @@ const LOOK: Record<
   abandoned: { label: 'Abandoned', icon: XCircle, cls: 'bg-foreground-muted/15 text-foreground-muted' },
 }
 
-export function StageChip({ status, loud = false }: { status: VConversation['status']; loud?: boolean }) {
+export function StageChip({ status, loud = false }: { status: ConversationSummary['status']; loud?: boolean }) {
   const { label, icon: Icon, cls } = LOOK[status]
   return (
     <span

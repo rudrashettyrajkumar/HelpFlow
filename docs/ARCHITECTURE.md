@@ -374,10 +374,17 @@ owner per transition, every transition a guarded UPDATE. v2 changes nothing here
 
 ### 5.5 Dashboard access — RLS + masked views (as built in E1, extended in E5)
 
-Console reads only tenant-scoped masked views on the anon key (`v_conversations`,
-`v_funnel`, `v_gaps`, `v_events`); service key exists only in FastAPI + n8n. E5 adds
-tenant-ownership scoping (a user sees only workspaces where `owner_user_id = their id`)
-enforced in the FastAPI layer (JWT → owned tenant ids) — RLS views stay the read path.
+**Changed by `sql/007` (security fix).** The console reads through FastAPI only:
+`GET /conversations` and `GET /admin/analytics`, both behind `require_admin_tenant`
+(JWT → owned tenant, wrong owner → 404). FastAPI queries the masked views
+(`v_conversations`, `v_funnel`, `v_events`, `v_gap_clusters`) with an explicit tenant
+predicate over its privileged connection. The browser holds no Supabase key.
+
+Before this, the portal read the views directly with the public anon key. The views run
+as their owner and have no tenant predicate, so that key could read every tenant. 007
+revokes `anon`/`authenticated` on all views and tables, makes the views
+`security_invoker`, and stops default privileges from granting future tables.
+`sql/assert_no_public_access.sql` proves it.
 
 ### 5.6 Support ethics & safety (README-visible, non-negotiable — v1 §5.4 + BYOK honesty)
 

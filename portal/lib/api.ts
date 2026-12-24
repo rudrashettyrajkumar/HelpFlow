@@ -3,7 +3,9 @@ import { getToken, handleUnauthorized } from './auth-token'
 import { byokHeaders } from './llmConfig'
 import { ApiError } from './types'
 import type {
+  Analytics,
   AuthResponse,
+  ConversationSummary,
   ConversationMessage,
   CreateWorkspaceResponse,
   CrawlProgressEvent,
@@ -216,7 +218,19 @@ export function deleteSource(tenantId: string, sourceId: string): Promise<void> 
   }).then((r) => parse(r))
 }
 
-// --- Console — full transcript read, direct to FastAPI (backend/api/conversations.py) ---
+// --- Console reads, direct to FastAPI (backend/api/conversations.py) ---
+
+export function fetchConversations(tenantId: string): Promise<ConversationSummary[]> {
+  return fetch(`${API_URL}/conversations`, { headers: tenantHeaders(tenantId) }).then((r) =>
+    parse<ConversationSummary[]>(r),
+  )
+}
+
+export function fetchAnalytics(tenantId: string): Promise<Analytics> {
+  return fetch(`${API_URL}/admin/analytics`, { headers: tenantHeaders(tenantId) }).then((r) =>
+    parse<Analytics>(r),
+  )
+}
 
 export function fetchConversationMessages(
   tenantId: string,

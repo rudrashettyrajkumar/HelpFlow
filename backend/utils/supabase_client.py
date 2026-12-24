@@ -11,8 +11,8 @@ requirements from ARCHITECTURE force raw Postgres:
 
 neither of which PostgREST does well. Connecting via `SUPABASE_DB_URL` uses a
 privileged database role that bypasses RLS — which IS the "service-role,
-server-only" contract (spec E1 Req 2). The anon key never appears here; the
-console reaches the masked views over PostgREST separately.
+server-only" contract (spec E1 Req 2). Browsers never
+connect to Supabase; the console reads through this API.
 
 The pool is a lazy singleton: the `asyncpg` import and the connection handshake
 happen on first use, keeping cold-start featherweight and letting unit tests run
