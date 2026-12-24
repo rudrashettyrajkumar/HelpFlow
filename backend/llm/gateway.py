@@ -50,6 +50,20 @@ ROLE_TIMEOUTS: dict[str, float] = {
 }
 
 
+# A free plan limits tokens per minute, and the provider says when to try again. In demo
+# mode an answer waits this long at most, once. The visitor sees the typing dots.
+MAX_RATE_LIMIT_WAIT_S = 20.0
+
+
+def _retry_after(exc: Exception) -> float | None:
+    """Seconds until the provider accepts requests again, if it said so."""
+    headers = getattr(getattr(exc, "response", None), "headers", None) or {}
+    try:
+        return float(headers.get("retry-after"))
+    except (TypeError, ValueError):
+        return None
+
+
 class StreamInterrupted(Exception):
     """A stream died AFTER at least one token was delivered.
 
@@ -123,8 +137,7 @@ def _user_detail(selection: Selection, cfg: RunConfig, exc: Exception) -> str:
         return (
             "Demo mode runs on free-tier open-source models and they're rate-limited or "
             "briefly down. "
-            "Try again in a minute — or add your own API key in Model Studio for "
-            "reliable, unthrottled access."
+            "Try again in a minute."
         )
     reason = describe_error(exc, selection)[:200]
     return (
@@ -234,7 +247,16 @@ async def stream(
     tokens: list[str] = []
     try:
         last_exc: Exception | None = None
-        for selection in chain:
+        waits: list[float] = []
+        attempts: list[Selection | None] = [*chain]
+        if cfg.chat is None:
+            attempts += [None, *chain]  # None: wait, if a provider said for how long
+        for selection in attempts:
+            if selection is None:
+                if not waits or min(waits) > MAX_RATE_LIMIT_WAIT_S:
+                    break
+                await asyncio.sleep(min(waits))
+                continue
             model = factory.build_chat_model(selection, timeout=timeout, streaming=True)
             started = False
             try:
@@ -251,6 +273,8 @@ async def stream(
                 if started:  # mid-stream: no substitution possible
                     raise StreamInterrupted(tokens) from exc
                 last_exc = exc
+                if (seconds := _retry_after(exc)) is not None:
+                    waits.append(seconds)
                 _log.warning(
                     "llm stream failed before first token",
                     extra={

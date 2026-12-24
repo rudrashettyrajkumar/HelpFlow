@@ -43,6 +43,15 @@ _FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
 Intent = Literal["question", "refund", "complaint", "cancel", "human", "chitchat"]
 
+# Only used when the model gave no usable label (outage, rate limit): then these plain
+# words decide, so a refund request still reaches a person. A false alarm costs little.
+_SENSITIVE_WORDS: tuple[tuple[Intent, re.Pattern[str]], ...] = (
+    ("refund", re.compile(r"\b(refund|money back|reimburse)", re.IGNORECASE)),
+    ("cancel", re.compile(r"\bcancel", re.IGNORECASE)),
+    ("complaint", re.compile(r"\b(complain|unacceptable|terrible)", re.IGNORECASE)),
+    ("human", re.compile(r"\b(human|real person|(speak|talk) (to|with) (a|some))", re.I)),
+)
+
 
 class Rewrite(BaseModel):
     """The validated E3 control signal: route + standalone queries + intent."""
@@ -105,11 +114,14 @@ async def rewrite(
     try:
         text = await gateway.complete("rewrite", messages, cfg, json_mode=True)
     except Exception as exc:  # noqa: BLE001 — boundary: any LLM/timeout failure degrades
-        return _default_rewrite(message, f"llm_call_failed: {exc!r}")
+        fallback = _default_rewrite(message, f"llm_call_failed: {exc!r}")
+        return _enforce_sensitive_intents(fallback, sensitive_intents)
     try:
         parsed = _to_rewrite(_loads(text))
     except _ParseError as exc:
-        return _default_rewrite(message, exc.reason)
+        return _enforce_sensitive_intents(
+            _default_rewrite(message, exc.reason), sensitive_intents
+        )
     return _enforce_sensitive_intents(parsed, sensitive_intents)
 
 
@@ -209,4 +221,9 @@ def _default_rewrite(message: str, reason: str) -> Rewrite:
         extra={"event": "rewrite_fallback", "fallback_reason": reason},
     )
     query = message.strip()[:200] or "What can you help me with?"
-    return Rewrite(route="retrieve", queries=[query], handoff_reason=None, intent="question")
+    intent: Intent = "question"
+    for candidate, words in _SENSITIVE_WORDS:
+        if words.search(message):
+            intent = candidate
+            break
+    return Rewrite(route="retrieve", queries=[query], handoff_reason=None, intent=intent)

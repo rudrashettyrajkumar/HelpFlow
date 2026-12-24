@@ -17,7 +17,7 @@ export type SourceItem = {
 
 export type NoticeLink = { label: string; url: string }
 
-export type NoticeCode = 'demo_exhausted' | 'key_invalid' | 'embed_mismatch'
+export type NoticeCode = 'demo_exhausted' | 'demo_busy' | 'key_invalid' | 'embed_mismatch'
 
 export type ChatEvent =
   | { type: 'token'; seq: number; t: string }

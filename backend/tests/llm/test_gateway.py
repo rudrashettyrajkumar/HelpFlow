@@ -196,3 +196,53 @@ async def test_a_key_echoed_by_the_provider_is_not_logged_or_shown(
         assert echo not in text
         assert _SECRET not in text
     assert "401 Incorrect API key" in caught.value.user_detail  # still useful
+
+
+# --------------------------------------------------------------------------- rate limits
+
+
+class _RateLimited(RuntimeError):
+    def __init__(self, seconds):
+        super().__init__("429")
+        self.response = SimpleNamespace(headers={"retry-after": seconds})
+
+
+def _limited_once(monkeypatch, seconds):
+    """Two demo models that are both rate-limited on the first round."""
+    chain = [Selection(provider="groq", model=m, api_key="k") for m in ("a", "b")]
+    calls: list[str] = []
+    sleeps: list[float] = []
+
+    def build(selection, **kw):
+        calls.append(selection.model)
+        if len(calls) <= 2:
+            return _FakeChatModel(stream_exc=_RateLimited(seconds))
+        return _FakeChatModel(stream_tokens=["ok"])
+
+    async def sleep(duration):
+        sleeps.append(duration)
+
+    monkeypatch.setattr(factory, "demo_chain", lambda role: chain)
+    monkeypatch.setattr(factory, "build_chat_model", build)
+    monkeypatch.setattr(gateway.asyncio, "sleep", sleep)
+    return calls, sleeps
+
+
+async def test_a_short_rate_limit_is_waited_out_once(monkeypatch):
+    calls, sleeps = _limited_once(monkeypatch, "7")
+    assert [t async for t in gateway.stream("answer", [])] == ["ok"]
+    assert (calls, sleeps) == (["a", "b", "a"], [7.0])
+
+
+async def test_a_long_rate_limit_fails_at_once(monkeypatch):
+    calls, sleeps = _limited_once(monkeypatch, "900")
+    with pytest.raises(gateway.LLMUnavailable):
+        [t async for t in gateway.stream("answer", [])]
+    assert (calls, sleeps) == (["a", "b"], [])
+
+
+async def test_byok_is_never_retried(monkeypatch):
+    calls, sleeps = _limited_once(monkeypatch, "1")
+    with pytest.raises(gateway.LLMUnavailable):
+        [t async for t in gateway.stream("answer", [], _byok_cfg())]
+    assert (len(calls), sleeps) == (1, [])

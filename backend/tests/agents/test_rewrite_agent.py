@@ -108,3 +108,21 @@ async def test_non_sensitive_intent_keeps_model_route():
         content=content, sensitive_intents=frozenset({"refund", "complaint", "cancel", "human"})
     )
     assert result.route == "direct"
+
+
+@pytest.mark.parametrize(
+    ("message", "route"),
+    [
+        ("I want a refund for my desk, please.", "handoff"),
+        ("Please CANCEL my order", "handoff"),
+        ("can I talk to a person", "handoff"),
+        ("How long does delivery take?", "retrieve"),
+    ],
+)
+async def test_without_the_model_plain_words_still_send_a_refund_to_a_person(message, route):
+    failing = AsyncMock(side_effect=TimeoutError("rate limited"))
+    with patch("backend.agents.rewrite_agent.gateway.complete", failing):
+        result = await rewrite(
+            message, sensitive_intents=frozenset({"refund", "complaint", "cancel", "human"})
+        )
+    assert result.route == route

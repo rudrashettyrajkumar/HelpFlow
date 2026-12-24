@@ -20,7 +20,7 @@ one place, never duplicated between the two endpoints.
 New in E4: every entry point takes an optional `cfg: RunConfig` (BYOK selection
 parsed by `api/chat.py` from the request's `X-LLM-*`/`X-Embed-*` headers;
 defaults to demo mode) and the pipeline emits ONE additive SSE event, `notice`
-(demo_exhausted | embed_mismatch | key_invalid) — the existing `token`/`sources`/
+(demo_exhausted | demo_busy | embed_mismatch | key_invalid) — the existing `token`/`sources`/
 `handoff`/`human_turn`/`done`/`error` shapes are byte-compatible with E3.
 """
 
@@ -346,9 +346,9 @@ async def _run_turn(
     except LLMUnavailable as exc:
         # A BYOK selection failed outright (bad key/model/rate-limit) — no
         # server fallback by design (invariant #7); surfaced as a fixable
-        # notice, never a raw provider error. A demo-mode exhaustion (all
-        # deployments unavailable) maps to the same `demo_exhausted` copy.
-        code = "demo_exhausted" if cfg.chat is None else "key_invalid"
+        # notice, never a raw provider error. In demo mode every free model was
+        # rate-limited or down: that passes in a minute, unlike `demo_exhausted`.
+        code = "demo_busy" if cfg.chat is None else "key_invalid"
         _log.warning(
             "llm unavailable mid-turn",
             extra={"conversation_id": conversation_id, "code": code},

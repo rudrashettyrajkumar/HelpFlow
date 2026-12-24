@@ -246,9 +246,9 @@ and the UI says that HelpFlow's own embedder is used then.
 
 ### 4.3 Demo mode — free open-source only, honest when exhausted (Raj hard rule)
 
-- Demo models (all set in `backend/utils/config.py`, env overrides): rewriter+answerer
-  `groq/openai/gpt-oss-120b`, then `DEMO_FALLBACK_MODELS` in order
-  (`openrouter/google/gemma-4-31b-it:free`, `groq/openai/gpt-oss-20b`);
+- Demo models (all set in `backend/utils/config.py`, env overrides): rewriter
+  `groq/openai/gpt-oss-20b`, answerer `groq/openai/gpt-oss-120b` (Groq's limit per minute
+  counts for each model), then `DEMO_FALLBACK_MODELS` in order;
   embeddings `local/bge-small-en-v1.5`: a 34 MB English model on the server's own CPU
   (`backend/utils/local_embeddings.py`), since OpenRouter's free embedding models stopped
   answering in December 2026. It has no quota and no key. **Never a paid or proprietary

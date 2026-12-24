@@ -53,12 +53,14 @@ class Settings(BaseSettings):
     # retire models at short notice; `python -m backend.scripts.check_models`
     # compares these and the BYOK catalog with the live provider lists.
     # BYOK requests ignore these entirely (`llm/runconfig.py`).
-    DEMO_REWRITER_MODEL: str = "groq/openai/gpt-oss-120b"
+    # Two different Groq models on purpose: Groq limits tokens per minute for each model
+    # (8,000 on the free plan, about two answers), so together they serve twice as much.
+    DEMO_REWRITER_MODEL: str = "groq/openai/gpt-oss-20b"
     DEMO_ANSWERER_MODEL: str = "groq/openai/gpt-oss-120b"
     # Comma-separated, tried in order after the primary. Keep two providers in
     # the list so an outage of one still leaves an answer.
     DEMO_FALLBACK_MODELS: str = (
-        "openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-20b"
+        "groq/openai/gpt-oss-20b,openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-120b"
     )
     # `local/...` runs on this server's CPU (utils/local_embeddings.py): no key and no
     # quota. In December 2026 the free embedding models of OpenRouter stopped answering.

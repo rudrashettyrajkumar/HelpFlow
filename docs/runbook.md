@@ -82,9 +82,9 @@ that's the point, it catches a forgotten var at boot instead of at first request
 already have):
 
 ```
-DEMO_REWRITER_MODEL=groq/openai/gpt-oss-120b
+DEMO_REWRITER_MODEL=groq/openai/gpt-oss-20b
 DEMO_ANSWERER_MODEL=groq/openai/gpt-oss-120b
-DEMO_FALLBACK_MODELS=openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-20b
+DEMO_FALLBACK_MODELS=groq/openai/gpt-oss-20b,openrouter/google/gemma-4-31b-it:free,groq/openai/gpt-oss-120b
 DEMO_EMBED_MODEL=local/bge-small-en-v1.5
 DEMO_CHAT_DAILY=150
 JWT_SECRET=<openssl rand -hex 32>

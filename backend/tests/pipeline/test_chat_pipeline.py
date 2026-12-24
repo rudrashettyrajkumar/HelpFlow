@@ -12,6 +12,7 @@ import json
 import uuid
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi import BackgroundTasks
 
 from backend.agents.retrieval_agent import RetrievalResult, RetrievedChunk
@@ -386,7 +387,8 @@ async def test_demo_budget_exhaustion_emits_notice_never_a_raw_error():
     insert_message.assert_not_called()
 
 
-async def test_byok_llm_unavailable_emits_key_invalid_notice():
+@pytest.mark.parametrize(("byok", "code"), [(True, "key_invalid"), (False, "demo_busy")])
+async def test_llm_unavailable_emits_a_notice(byok, code):
     """A BYOK selection failing outright (bad key/model) never surfaces the
     raw provider error — it's the designed `key_invalid` notice instead."""
     from backend.llm.gateway import LLMUnavailable
@@ -395,7 +397,8 @@ async def test_byok_llm_unavailable_emits_key_invalid_notice():
     tenant = _tenant()
     conversation = _conversation()
     background_tasks = BackgroundTasks()
-    cfg = RunConfig(chat=Selection(provider="groq", model="openai/gpt-oss-120b", api_key="bad"))
+    own = Selection(provider="groq", model="openai/gpt-oss-120b", api_key="bad")
+    cfg = RunConfig(chat=own if byok else None)
 
     rw = Rewrite(route="retrieve", queries=["q"], handoff_reason=None, intent="question")
     result = RetrievalResult(chunks=[], low_relevance=False)
@@ -423,7 +426,7 @@ async def test_byok_llm_unavailable_emits_key_invalid_notice():
         )
 
     assert [e["event"] for e in events] == ["notice", "done"]
-    assert events[0]["data"]["code"] == "key_invalid"
+    assert events[0]["data"]["code"] == code
     assert "401" in events[0]["data"]["message"]
 
 
