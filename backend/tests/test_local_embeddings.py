@@ -49,7 +49,7 @@ async def test_an_unknown_local_model_is_refused():
 
 def test_each_kind_of_model_has_its_own_threshold():
     provider = Selection(provider="openai", model="text-embedding-3-small", api_key="k")
-    assert embed_signature.relevance_threshold(_LOCAL) == 0.58
+    assert embed_signature.relevance_threshold(_LOCAL) == 0.53
     assert embed_signature.relevance_threshold(provider) == 0.30
 
 

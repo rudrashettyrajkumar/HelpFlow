@@ -126,3 +126,20 @@ async def test_without_the_model_plain_words_still_send_a_refund_to_a_person(mes
             message, sensitive_intents=frozenset({"refund", "complaint", "cancel", "human"})
         )
     assert result.route == route
+
+
+@pytest.mark.parametrize(
+    ("query", "searched"),
+    [
+        ("chess grandmasters Acme Co", "chess grandmasters"),
+        ("What are acme co's opening hours", "What are opening hours"),
+        ("Acme Company history", "Acme Company history"),
+        ("Acme Co", "Acme Co"),
+    ],
+)
+async def test_the_name_of_the_business_is_not_searched_for(query, searched):
+    content = json.dumps(
+        {"route": "retrieve", "queries": [query], "handoff_reason": None, "intent": "question"}
+    )
+    result = await _patched_rewrite(content=content, tenant_name="Acme Co")
+    assert result.queries == [searched]

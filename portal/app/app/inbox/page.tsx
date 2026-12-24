@@ -86,7 +86,7 @@ export default function InboxPage() {
       )}
 
       {!convoError && conversations && (
-        <Glass strong className="grid h-[70vh] grid-cols-1 overflow-hidden rounded-3xl md:grid-cols-[340px_1fr]">
+        <Glass strong className="grid h-[70vh] grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-3xl md:grid-cols-[340px_1fr]">
           <div className="border-b border-border md:border-b-0 md:border-r">
             <Inbox
               conversations={conversations}

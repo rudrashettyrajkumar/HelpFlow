@@ -159,7 +159,7 @@ async def test_deleting_sources_and_tenants_removes_only_theirs(world):
     await world.store.ping()
 
 
-@pytest.mark.parametrize(("similarity", "low"), [(0.59, False), (0.57, True)])
+@pytest.mark.parametrize(("similarity", "low"), [(0.54, False), (0.52, True)])
 async def test_the_relevance_threshold_means_the_same(world, monkeypatch, similarity, low):
     async def embed(texts, *args, **kwargs):
         return [_vec(1.0)]

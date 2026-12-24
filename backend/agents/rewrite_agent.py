@@ -43,6 +43,9 @@ _FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
 Intent = Literal["question", "refund", "complaint", "cancel", "human", "chitchat"]
 
+# Stands in for a workspace without a name.
+UNNAMED_BUSINESS = "the business"
+
 # Only used when the model gave no usable label (outage, rate limit): then these plain
 # words decide, so a refund request still reaches a person. A false alarm costs little.
 _SENSITIVE_WORDS: tuple[tuple[Intent, re.Pattern[str]], ...] = (
@@ -96,7 +99,7 @@ class _ParseError(Exception):
 async def rewrite(
     message: str,
     history: list[dict[str, Any]] | None = None,
-    tenant_name: str = "the business",
+    tenant_name: str = UNNAMED_BUSINESS,
     sensitive_intents: frozenset[str] = frozenset(),
     cfg: RunConfig = DEFAULT,
 ) -> Rewrite:
@@ -122,7 +125,19 @@ async def rewrite(
         return _enforce_sensitive_intents(
             _default_rewrite(message, exc.reason), sensitive_intents
         )
+    parsed = parsed.model_copy(
+        update={"queries": [_without_name(q, tenant_name) for q in parsed.queries]}
+    )
     return _enforce_sensitive_intents(parsed, sensitive_intents)
+
+
+def _without_name(query: str, name: str) -> str:
+    """The name of the business says nothing about the topic, but with it any question
+    scores as related: "chess grandmasters" 0.41, "chess grandmasters Acme Co" 0.63."""
+    if name == UNNAMED_BUSINESS:
+        return query
+    shorter = re.sub(rf"\b{re.escape(name)}(?:['’]s)?(?!\w)", " ", query, flags=re.IGNORECASE)
+    return " ".join(shorter.split()) or query
 
 
 def _enforce_sensitive_intents(parsed: Rewrite, sensitive_intents: frozenset[str]) -> Rewrite:

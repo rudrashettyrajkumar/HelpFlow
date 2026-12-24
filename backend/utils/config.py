@@ -156,8 +156,10 @@ class Settings(BaseSettings):
     # (ARCHITECTURE §3.2 STEP 3/4, invariant #1). Grounded-or-handoff.
     RELEVANCE_THRESHOLD: float = 0.30
     # The local model scores unrelated texts higher, so it needs its own value. Measured
-    # with `scripts/calibrate_relevance.py`.
-    LOCAL_RELEVANCE_THRESHOLD: float = 0.58
+    # with `scripts/calibrate_relevance.py`, and set low on purpose: short searches such as
+    # "opening hours" score only 0.54. Questions that share words with the pages ("tax
+    # return help", 0.64) pass at any usable value; there the answer prompt has to refuse.
+    LOCAL_RELEVANCE_THRESHOLD: float = 0.53
     # Intents that ALWAYS reach a human (ARCHITECTURE §3.2). Comma-separated in
     # env; read the parsed form via `sensitive_intents`.
     SENSITIVE_INTENTS: str = "refund,complaint,cancel,human"
