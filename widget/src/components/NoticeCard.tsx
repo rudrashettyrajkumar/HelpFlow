@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowUpRight, Clock, RefreshCw, Sparkles } from 'lucide-react'
 import type { NoticeCode, NoticeLink } from '../api/types'
-import { MODEL_STUDIO_PATH } from '../lib/llmConfig'
+import { MODEL_STUDIO_PATH, openModelStudio } from '../lib/llmConfig'
 
 type Props = {
   code: NoticeCode
@@ -16,10 +16,6 @@ const COPY: Record<NoticeCode, { icon: typeof Sparkles; headline: string }> = {
   demo_exhausted: { icon: Clock, headline: "Today's free demo quota is used up" },
   key_invalid: { icon: AlertTriangle, headline: "That key didn't work" },
   embed_mismatch: { icon: RefreshCw, headline: 'This site needs a fresh crawl' },
-}
-
-function openModelStudio() {
-  window.parent.postMessage({ type: 'hf:open-model-studio' }, '*')
 }
 
 /** The v2 hero moment (spec Req 4, "make it gorgeous" — the Loom's money

@@ -48,8 +48,8 @@ pitch is that you can go verify it in about two minutes, before spending anythin
 2. Register, paste your own website's URL, watch it crawl your actual pages.
 3. **Model Studio**: optionally paste a free Groq or OpenRouter API key (both are free,
    no credit card, ~2 minutes to get one) — the studio tests it live and shows "key
-   works ✓" before you commit. Your key is stored only in your browser; it's never sent
-   to my database.
+   works ✓" before you commit. Your key is stored only in your browser; my server
+   uses it for each request and never stores it.
 4. Chat with the agent over your own content. Try asking it a refund question — watch
    it hand off instead of making something up.
 5. Get two workspaces free. Want a real deployment for your business, no limits →
@@ -102,10 +102,9 @@ someone" — Slack/Gmail alerts, business-hours logic, the SLA sweep, the lead p
 - The **escalation decision is a deterministic function**, not an LLM call — it can't
   be prompted around.
 - **The AI never talks over a human** once one has joined a conversation.
-- **Customer emails are masked** on every dashboard view (`j***@x.com`), enforced by
-  Postgres row-level security, not by application-layer discipline that could be
-  forgotten.
-- **API keys never touch my server** — browser-only, one parsing choke point, tested.
+- **Customer emails are masked** on every dashboard view (`j***@x.com`), enforced in the
+  Postgres views the dashboard reads, not in frontend code that could forget it.
+- **API keys are never stored or logged on my server.** One file parses them, and tests check it.
 
 ## Real, measured numbers
 

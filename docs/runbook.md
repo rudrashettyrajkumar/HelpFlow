@@ -146,7 +146,9 @@ reply from the console in another tab — the subscribe stream should push it li
 1. Cloudflare dashboard → Pages → **Create a project** → Connect to Git → this repo.
 2. Build settings: root directory `widget/`, build command `npm run build`, output
    directory `dist`.
-3. Environment variable: `VITE_API_URL=https://<fastapi-railway-url>`.
+3. Environment variables: `VITE_API_URL=https://<fastapi-railway-url>` and
+   `VITE_PORTAL_ORIGIN=https://<portal-vercel-url>` (no trailing path). Without the second,
+   the portal's live preview always runs in demo mode.
 4. Deploy. Note the `*.pages.dev` URL (or attach a custom domain).
 5. Verify `demo.html` loads and the loader script (`<script data-key>`) boots the
    iframe bubble against the live FastAPI URL — open it, send a message, confirm tokens

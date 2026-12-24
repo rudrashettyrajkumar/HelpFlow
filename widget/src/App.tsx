@@ -10,11 +10,10 @@ import { StatusPill } from './components/StatusPill'
 import { useChatStream } from './hooks/useChatStream'
 import { useConversationSubscribe } from './hooks/useConversationSubscribe'
 import { hexToRgbTriple } from './lib/color'
-import { loadLLMConfig, onLLMConfigChange } from './lib/llmConfig'
+import { IS_PORTAL_PREVIEW, loadLLMConfig, onLLMConfigChange } from './lib/llmConfig'
 
 const params = new URLSearchParams(window.location.search)
 const WIDGET_KEY = params.get('key')
-const CAN_OPEN_MODEL_STUDIO = params.get('studio') === '1'
 
 export default function App() {
   if (!WIDGET_KEY) return <MisconfiguredCard />
@@ -65,7 +64,11 @@ function Widget({ widgetKey }: { widgetKey: string }) {
     }
   }, [widgetKey])
 
-  useEffect(() => onLLMConfigChange(() => setLlmConfig(loadLLMConfig())), [])
+  useEffect(() => {
+    const refresh = () => setLlmConfig(loadLLMConfig())
+    refresh() // the portal may have answered before this effect ran
+    return onLLMConfigChange(refresh)
+  }, [])
 
   // Fold live agent replies into the SAME item list `MessageList` renders, so
   // ordering stays chronological-by-arrival without a separate merge pass.
@@ -186,7 +189,7 @@ function Widget({ widgetKey }: { widgetKey: string }) {
             ) : (
               <MessageList
                 items={items}
-                canOpenModelStudio={CAN_OPEN_MODEL_STUDIO}
+                canOpenModelStudio={IS_PORTAL_PREVIEW}
                 onCitationClick={(assistantId, n) => setActiveSource({ assistantId, n })}
                 onRetry={retry}
               />
@@ -211,7 +214,7 @@ function Widget({ widgetKey }: { widgetKey: string }) {
             onSend={handleSend}
             disabled={isBusy}
             config={llmConfig}
-            canOpenModelStudio={CAN_OPEN_MODEL_STUDIO}
+            canOpenModelStudio={IS_PORTAL_PREVIEW}
           />
         </div>
       )}

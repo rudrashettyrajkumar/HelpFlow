@@ -29,7 +29,7 @@ import logging
 import httpx
 
 from backend.llm import factory
-from backend.llm.runconfig import RunConfig, Selection
+from backend.llm.runconfig import RunConfig, Selection, describe_error
 from backend.services import demo_budget
 from backend.utils import supabase_client
 from backend.utils.config import get_settings
@@ -100,7 +100,7 @@ async def _embed_batch(texts: list[str], selection: Selection) -> list[list[floa
             resp.raise_for_status()
             body = resp.json()
     except (httpx.HTTPError, ValueError) as exc:  # network, timeout, 4xx/5xx, bad JSON
-        raise EmbeddingError(f"embedding request failed: {exc}") from exc
+        raise EmbeddingError(f"embedding request failed: {describe_error(exc, selection)}") from exc
 
     rows = body.get("data")
     if not rows:

@@ -32,7 +32,7 @@ prompted around, and it's covered by tests, not vibes.
 **2. You can try it on your own site before you trust me with a dollar.** Register,
 paste a URL, watch it crawl, chat with it — all before you've entered a card number or
 even an API key. If you want your own model instead of the shared demo pool, your key
-never leaves your browser (see [BYOK trust](#byok-trust-your-key-never-touches-my-server)).
+is never stored on my server (see [BYOK trust](#byok-trust-your-key-is-never-stored)).
 
 ## Three tiers, honestly explained
 
@@ -117,19 +117,21 @@ built to be poked at, not just watched:
 - **The AI never talks over a human.** Once a conversation is `human_assigned`, the AI
   produces zero output until the human hands it back.
 - **PII is masked on every dashboard view** — customer emails render as `j***@x.com` in
-  the console; row-level security means there's no other read path for the anon key.
+  the console. The browser has no database access at all: the console reads through the
+  API, which checks that you own the workspace.
 - **It never impersonates a human.** The handoff message says so explicitly.
 
-## BYOK trust: your key never touches my server
+## BYOK trust: your key is never stored
 
-The honest, slightly uncomfortable truth about bring-your-own-key demos: most of them
-say "your key is safe" and then log it somewhere. This one doesn't, and the reason is
-architectural, not a promise:
+Your key does pass through my server, because the backend makes the model call. What
+matters is what happens to it there:
 
 - Your key lives in **your browser's localStorage**. It's sent per-request as an
   `X-LLM-Key`/`X-Embed-Key` header, parsed in exactly one file
   (`backend/llm/runconfig.py`), and never written to a database, a log line, or an
-  error message. There's a test that greps for exactly this.
+  error message. Tests check the logs and the responses for this.
+- The portal's live preview hands the key to the widget with an origin-checked
+  `postMessage`, never in a URL.
 - `POST /api/models/validate` does a real 1-token probe so you see "key works ✓"
   before you commit to it — no blind trust either direction.
 - **The honest limitation** (this is §4.4 of the architecture doc, and it's here
@@ -138,9 +140,8 @@ architectural, not a promise:
   widget embedded on someone else's website, or a WhatsApp conversation, has no
   browser to hold a key in, so those always run demo mode. A real production
   deployment would need a server-side key vault (Supabase Vault / KMS) to let an
-  embedded widget use the owner's key safely — deliberately out of scope here, because
-  "your key never leaves your browser" is a stronger trust story for a public demo than
-  "trust my vault."
+  embedded widget use the owner's key safely. That is deliberately out of scope here:
+  not storing keys at all is simpler to trust in a public demo.
 
 ## Real, measured numbers
 

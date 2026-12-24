@@ -41,7 +41,7 @@ didn't cover.
 |---|---|
 | Sign up → paste your site → chat with it in ~2 minutes | Self-serve product packaging |
 | **Demo mode** on shared free-tier keys, with honest "the free tier ran out today — get your own free key" messaging | Cost-aware production design |
-| **BYOK Model Studio**: pick Groq/OpenRouter free open-source models, or paid OpenAI/Gemini/OpenRouter/Anthropic — keys never leave the browser | Multi-provider LLM engineering, security-conscious key handling |
+| **BYOK Model Studio**: pick Groq/OpenRouter free open-source models, or paid OpenAI/Gemini/OpenRouter/Anthropic — keys are stored only in the browser | Multi-provider LLM engineering, security-conscious key handling |
 | **LangChain + LangGraph** agent graph with a deterministic escalation node | Modern agent-framework fluency (the stack clients ask for by name) |
 | 2 trial workspaces → premium gate → "contact Raj" (LinkedIn/WhatsApp) captured as a lead via n8n | The demo literally generates freelance leads |
 | Answers only from the client's real website, with citations | Grounded RAG, no hallucination (the #1 client fear) |
@@ -258,7 +258,7 @@ and the UI explains it ("pair your Groq key with a free OpenRouter key for embed
   > *"HelpFlow's demo runs on shared free-tier keys (Groq + OpenRouter's free open-source
   > models) — and today's shared quota is used up. It resets at midnight UTC. Or skip the
   > wait: get your own free key in ~2 minutes — no credit card — at console.groq.com or
-  > openrouter.ai, and paste it in Model Studio. Your key never leaves your browser."*
+  > openrouter.ai, and paste it in Model Studio. Your key is stored only in your browser."*
   with buttons: `Get a Groq key` · `Get an OpenRouter key` · `Open Model Studio`. The
   widget/portal render this as a designed card (E7/E8) — this exact honesty is a selling
   point, spec'd, not an afterthought.
@@ -280,7 +280,9 @@ and the UI explains it ("pair your Groq key with a free OpenRouter key for embed
   Widgets embedded on third-party sites and WhatsApp serve end customers who have no
   headers → those run **demo mode**. A production deployment would store tenant keys in a
   server-side vault (Supabase Vault / KMS) — deliberately out of scope for a public demo
-  where "your key never touches my server" is the stronger trust story.
+  where not storing keys at all is the simpler story. Keys do transit the server on each
+  request; never claim otherwise in UI copy. The portal preview passes the config to the
+  widget with an origin-checked `postMessage`, never in a URL.
 
 ### 4.5 One embedding space per tenant (ported from DocChat v3)
 

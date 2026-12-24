@@ -1,9 +1,6 @@
-// BYOK model configuration — the portal (Model Studio) is the WRITER; the
-// widget (widget/src/lib/llmConfig.ts) is the reader. Same shape, same
-// STORAGE_KEY name (though not the same literal storage — see
-// `previewQueryParam` below and the design note in the widget's copy of this
-// file: portal and widget are different origins, so the "shared" contract is
-// this identical TYPE + a query-param handoff, not shared `localStorage`).
+// BYOK model configuration. The portal (Model Studio) writes it; the widget
+// (widget/src/lib/llmConfig.ts) reads it. They are different origins, so the
+// live preview hands it over with postMessage (components/WidgetEmbed.tsx).
 
 const STORAGE_KEY = 'hf_llm_config_v1'
 const CHANGE_EVENT = 'hf-llm-config-changed'
@@ -73,18 +70,4 @@ export function byokHeaders(): Record<string, string> {
     headers['X-Embed-Key'] = config.embedApiKey
   }
   return headers
-}
-
-function encodeBase64Url(value: string): string {
-  return btoa(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-/** The `?llmConfig=` value to append to a preview widget iframe's src, so it
- * can read the CURRENT config across the portal/widget origin boundary
- * (widget's `lib/llmConfig.ts` decodes this — see its matching design note).
- * `null` in demo mode: the widget's own default is already demo mode, no
- * param needed. */
-export function previewQueryParam(config: LLMConfig = loadLLMConfig()): string | null {
-  if (config.mode !== 'byok' || !config.apiKey) return null
-  return encodeBase64Url(JSON.stringify(config))
 }

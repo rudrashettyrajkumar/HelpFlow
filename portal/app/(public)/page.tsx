@@ -100,8 +100,8 @@ export default function LandingPage() {
           <div className="mb-10 text-center">
             <h2 className="text-3xl font-extrabold tracking-tight">Three honest tiers</h2>
             <p className="mx-auto mt-2 max-w-xl text-foreground-muted">
-              Start free, no card. Bring your own key whenever you want more control — your
-              key never touches our servers.
+              Start free, no card. Bring your own key whenever you want more control. It
+              is stored only in your browser, and our server never saves or logs it.
             </p>
           </div>
           <div className="grid gap-5 sm:grid-cols-3">

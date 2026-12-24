@@ -157,3 +157,42 @@ async def test_stream_holds_semaphore_and_raises_stream_interrupted_mid_stream(m
 
     assert tokens == ["hel", "lo"]
     assert exc_info.value.partial_tokens == ["hel", "lo"]
+
+
+# ----------------------------------------------------------- provider errors never carry a key
+
+_SECRET = "sk-proj-AbCdEfGh0123456789"
+
+
+@pytest.mark.parametrize("echo", [_SECRET, "sk-proj-********6789", "gsk_abcd****wxyz"])
+@pytest.mark.parametrize("streaming", [False, True])
+async def test_a_key_echoed_by_the_provider_is_not_logged_or_shown(
+    monkeypatch, caplog, echo, streaming
+):
+    """Regression: the raw provider exception, which can quote the key, was logged."""
+    error = RuntimeError(f"401 Incorrect API key provided: {echo}. Check your account.")
+    monkeypatch.setattr(
+        factory, "build_chat_model", lambda *a, **k: _FakeChatModel(invoke_exc=error)
+    )
+    if streaming:
+
+        class _Failing:
+            async def astream(self, messages):
+                raise error
+                yield  # pragma: no cover — makes this an async generator
+
+        monkeypatch.setattr(factory, "build_chat_model", lambda *a, **k: _Failing())
+    cfg = RunConfig(chat=Selection(provider="openai", model="m", api_key=_SECRET))
+    messages = [{"role": "user", "content": "hi"}]
+
+    with pytest.raises(gateway.LLMUnavailable) as caught:
+        if streaming:
+            [token async for token in gateway.stream("answer", messages, cfg)]
+        else:
+            await gateway.complete("answer", messages, cfg)
+
+    logged = " ".join(repr(record.__dict__) for record in caplog.records)
+    for text in (logged, str(caught.value), caught.value.user_detail, repr(cfg)):
+        assert echo not in text
+        assert _SECRET not in text
+    assert "401 Incorrect API key" in caught.value.user_detail  # still useful
