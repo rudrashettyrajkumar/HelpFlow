@@ -35,6 +35,10 @@ jobs:
         run: pip-audit --disable-pip --require-hashes -r requirements.lock
 
   database:
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [neon, supabase]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -47,12 +51,20 @@ jobs:
           --health-cmd pg_isready --health-interval 5s
           --health-timeout 5s --health-retries 10
     env:
-      SUPABASE_DB_URL: postgresql://postgres:ci@localhost:5432/postgres
+      ADMIN_URL: postgresql://postgres:ci@localhost:5432/postgres
+      # Neon gives an owner that is not a superuser and has no Supabase roles.
+      SUPABASE_DB_URL: ${{ matrix.host == 'neon' && 'postgresql://app_owner:ci@localhost:5432/app' || 'postgresql://postgres:ci@localhost:5432/postgres' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Create an owner like Neon's
+        if: matrix.host == 'neon'
+        run: |
+          psql -d "$ADMIN_URL" -v ON_ERROR_STOP=1 -c "create role app_owner login createrole createdb password 'ci'"
+          psql -d "$ADMIN_URL" -v ON_ERROR_STOP=1 -c "create database app owner app_owner"
       - name: Create the roles Supabase provides
+        if: matrix.host == 'supabase'
         run: >-
-          psql -d "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c
+          psql -d "$ADMIN_URL" -v ON_ERROR_STOP=1 -c
           "create role anon; create role authenticated; create role service_role bypassrls;"
       - name: Apply the migrations twice and run the assertions
         run: |

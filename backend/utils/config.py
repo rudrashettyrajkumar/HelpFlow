@@ -19,9 +19,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _log = logging.getLogger("helpflow.config")
 
 # Keys that MUST be present before prod traffic. The LLM gateways, all three
-# data stores (vectors, Postgres, cache), and the admin/handoff shared secrets
-# are load-bearing: a prod box that can neither reach a model, persist a
-# conversation, rate-limit, nor authenticate the handoff webhook is broken.
+# data stores (vectors, Postgres, cache), and the admin secret are load-bearing: a
+# prod box that can neither reach a model, persist a conversation nor rate-limit
+# is broken. n8n is optional; its secret is required once its URL is set.
 REQUIRED_IN_PROD: tuple[str, ...] = (
     "OPENROUTER_API_KEY",
     "GROQ_API_KEY",
@@ -31,7 +31,6 @@ REQUIRED_IN_PROD: tuple[str, ...] = (
     "UPSTASH_URL",
     "UPSTASH_TOKEN",
     "ADMIN_TOKEN",
-    "HANDOFF_TOKEN",
     "JWT_SECRET",
 )
 
@@ -86,14 +85,11 @@ class Settings(BaseSettings):
     QDRANT_API_KEY: str | None = None
     QDRANT_COLLECTION: str = "helpflow_chunks"
 
-    # --- Supabase / Postgres --------------------------------------------
-    # The brain talks to Postgres over asyncpg (guarded UPDATEs + LISTEN/NOTIFY,
-    # ARCHITECTURE §5.2/§3.3), so SUPABASE_DB_URL (the SESSION POOLER connection
-    # string) is the load-bearing one — it connects as a privileged role that
-    # bypasses RLS, which is exactly the "service-role, server-only" contract.
-    # No anon key: browsers never talk to Supabase (sql/007).
-    SUPABASE_URL: str | None = None
-    SUPABASE_SERVICE_KEY: str | None = None
+    # --- Postgres -------------------------------------------------------
+    # Any Postgres 15+ works; the name dates from Supabase. Neon: the DIRECT
+    # connection string (host without `-pooler`). Supabase: the SESSION POOLER.
+    # It must connect as the role that owns the tables, which bypasses RLS.
+    # Browsers never talk to the database (sql/007).
     SUPABASE_DB_URL: str | None = None
 
     # --- Cache / rate limits (Upstash Redis, `hf:` prefix) ---------------
@@ -167,9 +163,9 @@ class Settings(BaseSettings):
     RATE_REGISTER_PER_IP_HOUR: int = 10
     RATE_KEY_VALIDATE_PER_IP_HOUR: int = 30
     RATE_MESSAGES_PER_IP_HOUR: int = 60
-    # The header your hosting proxy sets to the real client address (Railway:
-    # X-Real-IP). Leave empty when nothing sits in front of the app: clients
-    # could forge it.
+    # The header your hosting proxy sets to the real client address (Render:
+    # CF-Connecting-IP, Railway: X-Real-IP). Leave empty when nothing sits in
+    # front of the app: clients could forge it.
     CLIENT_IP_HEADER: str = ""
     MAX_REQUEST_BYTES: int = 256 * 1024
 
@@ -200,7 +196,8 @@ class Settings(BaseSettings):
             _log.warning(
                 "CLIENT_IP_HEADER is not set: behind a proxy, all visitors share one rate limit."
             )
-        missing = [k for k in REQUIRED_IN_PROD if not getattr(self, k)]
+        required = REQUIRED_IN_PROD + (("HANDOFF_TOKEN",) if self.N8N_HANDOFF_URL else ())
+        missing = [k for k in required if not getattr(self, k)]
         if not missing:
             return self
         if self.ENV == "prod":
