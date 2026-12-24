@@ -34,7 +34,8 @@ export default function InboxPage() {
   useEffect(() => {
     if (!activeId) return
     refresh()
-    const interval = setInterval(refresh, POLL_MS)
+    // A forgotten tab must not keep the server and database awake.
+    const interval = setInterval(() => !document.hidden && refresh(), POLL_MS)
     return () => clearInterval(interval)
   }, [activeId, refresh])
 
