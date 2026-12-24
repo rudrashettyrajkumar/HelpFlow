@@ -88,6 +88,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t helpflow .
+      - name: The shipped reranker model works offline
+        run: >-
+          docker run --rm --network none helpflow python -c
+          "from flashrank import Ranker, RerankRequest as R;
+          r = Ranker(cache_dir='/opt/models').rerank(R(query='shipping time', passages=[
+          {'id': 1, 'text': 'We sell desks'}, {'id': 2, 'text': 'Shipping takes three days'}]));
+          assert r[0]['id'] == 2, r"
       - name: The image starts and answers
         run: |
           docker run -d --name app -p 8000:8000 helpflow

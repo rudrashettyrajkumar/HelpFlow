@@ -6,6 +6,7 @@ warm the Redis TLS handshake, ensure the Qdrant collection, and preload the
 prompt files — none of which may block boot (errors degrade, never break).
 """
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -23,6 +24,7 @@ from backend.api import (
     widget,
     workspaces,
 )
+from backend.llm import reranker
 from backend.middleware.body_limit import BodyLimitMiddleware
 from backend.scripts.create_collection import ensure_collection
 from backend.utils import redis_client, supabase_client
@@ -52,7 +54,10 @@ async def _lifespan(_app: FastAPI):
         _responses()
     except Exception as exc:  # noqa: BLE001 — falls back to a hardcoded deflection
         _log.warning("prompt preload failed", extra={"reason": repr(exc)})
+    # In the background: a slow model download must not delay the health check.
+    reranker_warm_up = asyncio.create_task(reranker.warm_up())
     yield
+    reranker_warm_up.cancel()
     # Best-effort clean shutdown of the DB pool on redeploy.
     try:
         await supabase_client.close_pool()

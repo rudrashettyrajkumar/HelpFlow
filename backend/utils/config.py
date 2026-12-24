@@ -79,6 +79,7 @@ class Settings(BaseSettings):
 
     # --- FlashRank cross-encoder rerank (spec E4 Req 1, ~4MB ONNX, CPU) -------
     RERANK_ENABLED: bool = True
+    RERANK_CACHE_DIR: str = "/tmp"  # the image ships the model here (Dockerfile)
 
     # --- Vectors (Qdrant) -----------------------------------------------
     QDRANT_URL: str | None = None
