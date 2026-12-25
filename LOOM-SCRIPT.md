@@ -60,7 +60,7 @@ something it shouldn't guess at."
 **Do:** Type "I want a refund." Let the deterministic escalation fire — the warm
 handoff message appears, no hallucinated policy.
 
-**Say (as it happens):** "It didn't make up a refund policy. It stopped, and it's
+**Say (as it happens):** "It didn't promise me a refund. It stopped, and it's
 getting a human right now."
 
 ---

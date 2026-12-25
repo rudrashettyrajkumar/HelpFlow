@@ -28,6 +28,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError, field_validator
 
+from backend.agents import return_rules
 from backend.llm import gateway
 from backend.llm.runconfig import DEFAULT, RunConfig
 
@@ -41,7 +42,9 @@ _MAX_QUERIES = 3
 _PROMPT_PATH = Path(__file__).resolve().parents[1] / "prompts" / "router.md"
 _FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
-Intent = Literal["question", "refund", "complaint", "cancel", "human", "chitchat"]
+Intent = Literal[
+    "question", "return_rules", "refund", "complaint", "cancel", "human", "chitchat"
+]
 
 # Stands in for a workspace without a name.
 UNNAMED_BUSINESS = "the business"
@@ -118,16 +121,34 @@ async def rewrite(
         text = await gateway.complete("rewrite", messages, cfg, json_mode=True)
     except Exception as exc:  # noqa: BLE001 — boundary: any LLM/timeout failure degrades
         fallback = _default_rewrite(message, f"llm_call_failed: {exc!r}")
-        return _enforce_sensitive_intents(fallback, sensitive_intents)
+        return _decide_route(message, fallback, sensitive_intents)
     try:
         parsed = _to_rewrite(_loads(text))
     except _ParseError as exc:
-        return _enforce_sensitive_intents(
-            _default_rewrite(message, exc.reason), sensitive_intents
-        )
+        return _decide_route(message, _default_rewrite(message, exc.reason), sensitive_intents)
     parsed = parsed.model_copy(
         update={"queries": [_without_name(q, tenant_name) for q in parsed.queries]}
     )
+    return _decide_route(message, parsed, sensitive_intents)
+
+
+def _decide_route(message: str, parsed: Rewrite, sensitive_intents: frozenset[str]) -> Rewrite:
+    """The model labels, these fixed rules decide. A clear request goes to a person whatever
+    the label says; a message about returns is only answered if it is certainly a question
+    about the rules (`agents/return_rules.py`)."""
+    request = return_rules.request_intent(message, sensitive_intents)
+    if request and parsed.intent not in sensitive_intents:
+        parsed = parsed.model_copy(update={"intent": request})
+    elif parsed.intent in ("return_rules", "question", "chitchat") and "refund" in (
+        sensitive_intents
+    ):
+        if return_rules.is_rule_question(message):
+            update: dict[str, Any] = {"intent": "return_rules"}
+            if parsed.route == "direct":
+                update |= {"route": "retrieve", "queries": [message.strip()[:200]]}
+            parsed = parsed.model_copy(update=update)
+        elif parsed.intent == "return_rules" or return_rules.about_returns(message):
+            parsed = parsed.model_copy(update={"intent": "refund"})
     return _enforce_sensitive_intents(parsed, sensitive_intents)
 
 
@@ -241,4 +262,6 @@ def _default_rewrite(message: str, reason: str) -> Rewrite:
         if words.search(message):
             intent = candidate
             break
+    if intent == "question" and return_rules.about_returns(message):
+        intent = "refund"  # without a label nobody has read it: not certain, so a person
     return Rewrite(route="retrieve", queries=[query], handoff_reason=None, intent=intent)

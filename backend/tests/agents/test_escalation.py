@@ -67,3 +67,25 @@ def test_low_relevance_after_a_confident_turn_starts_a_fresh_streak():
     d = decide(route="retrieve", handoff_reason=None, low_relevance=True, low_conf_streak=0)
     assert d.action == "answer"
     assert d.new_streak == 1
+
+
+def test_a_question_about_the_return_rules_gets_no_grace_answer():
+    d = decide(
+        route="retrieve",
+        handoff_reason=None,
+        low_relevance=True,
+        low_conf_streak=0,
+        rule_question=True,
+    )
+    assert (d.action, d.reason) == ("escalate", "low_relevance")
+
+
+def test_a_question_about_the_return_rules_with_a_good_match_is_answered():
+    d = decide(
+        route="retrieve",
+        handoff_reason=None,
+        low_relevance=False,
+        low_conf_streak=1,
+        rule_question=True,
+    )
+    assert (d.action, d.new_streak) == ("answer", 0)

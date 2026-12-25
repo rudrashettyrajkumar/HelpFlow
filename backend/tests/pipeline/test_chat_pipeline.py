@@ -442,3 +442,78 @@ async def cp_collect_stream_with_cfg(tenant, conversation, message, background_t
         )
     ]
     return _events(frames)
+
+
+# --------------------------------------------------------------------------- return rules
+
+
+@pytest.mark.parametrize(
+    ("tokens", "relevant", "sources", "answered"),
+    [
+        (["Within 30 days ", "[1]."], True, 3, True),
+        (["Within 30 days."], True, 3, False),  # no source
+        (["Yes, we will refund you ", "[1]."], True, 3, False),  # decides the case
+        ([], True, 3, False),  # the answer model fails
+        (["Within 30 days [1]."], False, 3, False),  # no good match in the pages
+        (["Within 30 days [1]."], True, 0, False),  # no pages at all
+    ],
+)
+async def test_a_return_rule_is_answered_with_a_source_or_goes_to_a_person(
+    tokens, relevant, sources, answered
+):
+    rw = Rewrite(route="retrieve", queries=["returns"], intent="return_rules")
+    chunk = RetrievedChunk(
+        n=1,
+        id="pt-1",
+        source_id="src-1",
+        source_url="https://acme.example/returns",
+        page_title="Returns",
+        chunk_index=0,
+        text="You can return any product within 30 days.",
+        score=0.8,
+        citation_label="Returns — https://acme.example/returns",
+    )
+
+    async def fake_stream_answer(*args, **kwargs):
+        assert kwargs["rule_question"]
+        if not tokens:
+            raise TimeoutError("rate limited")
+        for token in tokens:
+            yield token
+
+    store = "backend.pipeline.chat_pipeline.conversation_store."
+    with (
+        patch(store + "recent_history", AsyncMock(return_value=[])),
+        patch("backend.graph.support_graph.rewrite_agent.rewrite", AsyncMock(return_value=rw)),
+        patch(store + "count_ready_sources", AsyncMock(return_value=sources)),
+        patch(
+            "backend.graph.support_graph.retrieve",
+            AsyncMock(return_value=RetrievalResult(chunks=[chunk], low_relevance=not relevant)),
+        ),
+        patch("backend.pipeline.chat_pipeline.answer_agent.stream_answer", fake_stream_answer),
+        patch(store + "insert_message", AsyncMock()) as insert_message,
+        patch(store + "update_low_conf_streak", AsyncMock()),
+        patch(store + "guarded_transition", AsyncMock(return_value=True)),
+        patch(store + "insert_escalation", AsyncMock()) as insert_escalation,
+        patch(store + "insert_event", AsyncMock()),
+        patch(store + "touch_last_activity", AsyncMock()),
+        patch("backend.pipeline.chat_pipeline._notify_handoff", AsyncMock()),
+    ):
+        background_tasks = BackgroundTasks()
+        events = await _collect_stream(
+            _tenant(), _conversation(), "Can I return a shelf?", background_tasks
+        )
+        await background_tasks()
+
+    shown = "".join(e["data"]["t"] for e in events if e["event"] == "token")
+    handoffs = [e["data"]["reason"] for e in events if e["event"] == "handoff"]
+    if answered:
+        assert shown.startswith("Within 30 days [1].") and "a person takes over" in shown
+        assert handoffs == []
+        insert_escalation.assert_not_awaited()
+    else:
+        assert "30 days" not in shown and "refund you" not in shown
+        assert handoffs == ["low_relevance"]
+        insert_escalation.assert_awaited_once()
+        assert insert_message.await_args.kwargs["confidence"] == "escalated"
+    assert [e["event"] for e in events].count("done") == 1

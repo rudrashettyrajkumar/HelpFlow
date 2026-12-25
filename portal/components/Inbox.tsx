@@ -65,7 +65,7 @@ export function Inbox({ conversations, filter, onFilterChange, activeConversatio
                 {new Date(c.last_activity_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </span>
             </div>
-            <p className="truncate text-sm font-medium">{c.last_message_preview || '(no messages yet)'}</p>
+            <p className="truncate text-sm font-medium">{c.last_message_preview?.replace(/\*\*|\*$/g, '') || '(no messages yet)'}</p>
             <div className="flex items-center gap-2 text-[11px] text-foreground-muted">
               {c.customer_email && (
                 <span className="flex items-center gap-1">

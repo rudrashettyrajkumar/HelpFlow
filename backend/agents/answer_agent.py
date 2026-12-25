@@ -37,6 +37,7 @@ _WIDE_CITATION_RE = re.compile(r"【(\d+)[^】]{0,30}】")
 
 _IDENTITY_CACHE: str | None = None
 _CITATION_RULES_CACHE: str | None = None
+_RETURN_RULES_CACHE: str | None = None
 
 
 def _read(name: str) -> str:
@@ -57,10 +58,18 @@ def _citation_rules() -> str:
     return _CITATION_RULES_CACHE
 
 
-def system_prompt(business_name: str, business_tone: str) -> str:
+def _return_rules() -> str:
+    global _RETURN_RULES_CACHE
+    if _RETURN_RULES_CACHE is None:
+        _RETURN_RULES_CACHE = _read("return_rules.md")
+    return _RETURN_RULES_CACHE
+
+
+def system_prompt(business_name: str, business_tone: str, rule_question: bool = False) -> str:
     """Identity (tenant name/tone injected) + citation rules, in that order (§6)."""
     identity = _identity_template().format(business_name=business_name, business_tone=business_tone)
-    return f"{identity}\n\n{_citation_rules()}"
+    parts = [identity, _citation_rules(), *([_return_rules()] if rule_question else [])]
+    return "\n\n".join(parts)
 
 
 def _format_context(chunks: list[RetrievedChunk], low_relevance: bool) -> str:
@@ -103,9 +112,13 @@ def build_messages(
     low_relevance: bool,
     business_name: str,
     business_tone: str,
+    rule_question: bool = False,
 ) -> list[dict[str, str]]:
     return [
-        {"role": "system", "content": system_prompt(business_name, business_tone)},
+        {
+            "role": "system",
+            "content": system_prompt(business_name, business_tone, rule_question),
+        },
         {"role": "user", "content": user_turn(chunks, history, question, low_relevance)},
     ]
 
@@ -136,6 +149,7 @@ def stream_answer(
     business_name: str = "Our team",
     business_tone: str = "friendly and professional",
     cfg: RunConfig = DEFAULT,
+    rule_question: bool = False,
 ) -> AsyncIterator[str]:
     """Guarded answer token stream for the assembled prompt (spec Req 7).
 
@@ -144,7 +158,7 @@ def stream_answer(
     caller — `chat_pipeline` maps each to the right SSE event.
     """
     messages = build_messages(
-        chunks, history, question, low_relevance, business_name, business_tone
+        chunks, history, question, low_relevance, business_name, business_tone, rule_question
     )
     return guard_stream(_plain_citations(gateway.stream("answer", messages, cfg)))
 

@@ -29,8 +29,8 @@ A business owner pastes their website (or sitemap) URL into HelpFlow. HelpFlow c
 extracts the text, and builds a knowledge base. A chat bubble drops onto their site (one
 `<script>` tag) and optionally onto WhatsApp. Customers get answers **only from the
 business's real docs**, with citations back to the source page — and the moment the AI is
-unsure, or the customer asks for a person, or the topic is sensitive (refund, complaint,
-cancellation), it **hands off to a human** instead of making something up. The human gets
+unsure, or the customer asks for a person, or wants something sensitive (a refund, a complaint,
+a cancellation), it **hands off to a human** instead of making something up. The human gets
 pinged in Slack/email, opens an agent inbox, and takes over the same conversation live.
 An owner dashboard shows the deflection rate and a **"gap report"** of questions the docs
 didn't cover.
@@ -398,6 +398,13 @@ as their owner and have no tenant predicate, so that key could read every tenant
 revokes `anon`/`authenticated` on all views and tables, makes the views
 `security_invoker`, and stops default privileges from granting future tables.
 `sql/assert_no_public_access.sql` proves it.
+
+**Return rules** (`backend/agents/return_rules.py`): the label `return_rules` marks a question
+about how returns work in general. Fixed checks on the message decide: a clear request goes to a
+person whatever the label says, and only a message made of general questions is answered. Such an
+answer is held back until it cites a source and promises nothing; with no good match, or when a
+model fails, a person takes over. To send these questions to a person as well, add `return_rules`
+to `SENSITIVE_INTENTS`.
 
 **Deflection rate** (`v_funnel`, redefined in `sql/010`; the portal calls it "Handled by
 AI"): chats with at least one AI reply that were never handed to a person, divided by all

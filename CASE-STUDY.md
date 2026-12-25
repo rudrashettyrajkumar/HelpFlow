@@ -47,7 +47,7 @@ pitch is that you can verify it yourself before spending anything:
    no credit card, ~2 minutes to get one) — the studio tests it live and shows "key
    works ✓" before you commit. Your key is stored only in your browser; my server
    uses it for each request and never stores it.
-4. Chat with the agent over your own content. Try asking it a refund question — watch
+4. Chat with the agent over your own content. Write "I want a refund" — watch
    it hand off instead of making something up.
 5. Get two workspaces free. Want a real deployment for your business, no limits →
    there's a warm, no-pressure "talk to me" screen with LinkedIn/WhatsApp/email and a

@@ -83,6 +83,7 @@ export default function LandingPage() {
                     <ul className="space-y-2 font-semibold text-foreground">
                       <li>“How long does delivery take?”</li>
                       <li>“Is the desk frame covered by the warranty?”</li>
+                      <li>“Can I return a shelf?”</li>
                       <li>“I want a refund.” (hands over to a person)</li>
                     </ul>
                     <p>
