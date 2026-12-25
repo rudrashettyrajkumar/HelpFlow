@@ -107,9 +107,10 @@ built to be poked at, not just watched:
   route model says "handoff," the best retrieved chunk scores below
   `RELEVANCE_THRESHOLD`, or two consecutive low-confidence turns. None of that runs
   through a prompt that could be argued with.
-- **Sensitive requests go to a human** — refunds, complaints, cancellations, explicit
-  requests — tenant-configurable. The model labels the message, and fixed word checks catch
-  clear requests even when the label is wrong.
+- **Clear refund requests always go to a human.** Fixed word checks catch them even when the
+  model labels the message wrongly. Complaints, cancellations and "let me talk to a person"
+  go to a human too; there the model's label decides, with word checks for the most common
+  wordings of the first two. Each workspace can change the list.
 - **Questions about the return rules may be answered** ("Can I return a shelf?"), but only
   with a source from your pages and without deciding a case. The answer is checked before it
   is shown; any doubt goes to a human (`backend/agents/return_rules.py`).

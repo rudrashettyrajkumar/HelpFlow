@@ -412,7 +412,7 @@ chats. It does not prove that the visitor was satisfied.
 
 ### 5.6 Support ethics & safety (README-visible, non-negotiable — v1 §5.4 + BYOK honesty)
 
-Grounded-only answers; escalates instead of guessing; sensitive topics reach a human; the
+Grounded-only answers; escalates instead of guessing; clear refund requests always reach a human; the
 AI never impersonates a human; PII masked on dashboards; **BYOK keys never stored,
 demo-mode limits explained honestly; free tier = open-source models only.**
 

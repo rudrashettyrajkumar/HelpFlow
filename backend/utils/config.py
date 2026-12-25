@@ -160,7 +160,7 @@ class Settings(BaseSettings):
     # "opening hours" score only 0.54. Questions that share words with the pages ("tax
     # return help", 0.64) pass at any usable value; there the answer prompt has to refuse.
     LOCAL_RELEVANCE_THRESHOLD: float = 0.53
-    # Intents that ALWAYS reach a human (ARCHITECTURE §3.2). Comma-separated in
+    # Intents that go to a human (ARCHITECTURE §3.2). Comma-separated in
     # env; read the parsed form via `sensitive_intents`.
     SENSITIVE_INTENTS: str = "refund,complaint,cancel,human"
 
