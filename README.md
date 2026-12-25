@@ -4,7 +4,7 @@
 
 Point it at your website. It crawls the pages, answers customer questions **with
 citations** back to your own content, and — this is the part that matters — when it
-isn't confident, or a customer asks for a refund, or just says "let me talk to a
+isn't confident, or a customer wants a refund, or just says "let me talk to a
 person," it **hands off instead of guessing**. A human takes over the live
 conversation from an agent inbox, in the same chat window the customer is already in.
 An owner dashboard shows the deflection rate and a "gap report" of the questions your
@@ -107,8 +107,13 @@ built to be poked at, not just watched:
   route model says "handoff," the best retrieved chunk scores below
   `RELEVANCE_THRESHOLD`, or two consecutive low-confidence turns. None of that runs
   through a prompt that could be argued with.
-- **Sensitive intents always reach a human** — refunds, complaints, cancellations,
-  explicit requests — tenant-configurable, never silently dropped.
+- **Clear refund requests always go to a human.** Fixed word checks catch them even when the
+  model labels the message wrongly. Complaints, cancellations and "let me talk to a person"
+  go to a human too; there the model's label decides, with word checks for the most common
+  wordings of the first two. Each workspace can change the list.
+- **Questions about the return rules may be answered** ("Can I return a shelf?"), but only
+  with a source from your pages and without deciding a case. The answer is checked before it
+  is shown; any doubt goes to a human (`backend/agents/return_rules.py`).
 - **The AI never talks over a human.** Once a conversation is `human_assigned`, the AI
   produces zero output until the human hands it back.
 - **PII is masked on every dashboard view** — customer emails render as `j***@x.com` in

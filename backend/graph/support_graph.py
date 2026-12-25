@@ -61,6 +61,7 @@ class SupportState(TypedDict, total=False):
     notice_code: str | None
     history: list[dict[str, Any]]
     route: str | None
+    rule_question: bool  # about the return rules: cited answer or a person
     handoff_reason: str | None
     queries: list[str]
     chunks: list[RetrievedChunk]
@@ -107,6 +108,7 @@ async def rewrite_node(state: SupportState) -> dict[str, Any]:
     return {
         "history": history,
         "route": rw.route,
+        "rule_question": rw.route == "retrieve" and rw.intent == "return_rules",
         "handoff_reason": rw.handoff_reason,
         "queries": rw.queries,
     }
@@ -122,6 +124,8 @@ async def retrieve_node(state: SupportState) -> dict[str, Any]:
     tenant_id = str(state["tenant"]["id"])
     ready = await conversation_store.count_ready_sources(tenant_id)
     if ready == 0:
+        if state.get("rule_question"):
+            return {"chunks": [], "low_relevance": True}
         return {"kind": "no_sources"}
 
     cfg = state.get("cfg", DEFAULT)
@@ -143,6 +147,7 @@ async def escalation_node(state: SupportState) -> dict[str, Any]:
         handoff_reason=state.get("handoff_reason"),
         low_relevance=state.get("low_relevance", False),
         low_conf_streak=state["conversation"]["low_conf_streak"],
+        rule_question=state.get("rule_question", False),
     )
     kind = "escalate" if decision.action == "escalate" else "answer"
     return {"kind": kind, "reason": decision.reason, "new_streak": decision.new_streak}

@@ -35,7 +35,7 @@ from typing import Any
 import httpx
 from fastapi import BackgroundTasks
 
-from backend.agents import answer_agent
+from backend.agents import answer_agent, return_rules
 from backend.agents.retrieval_agent import RetrievedChunk
 from backend.channels import conversation_store
 from backend.graph import support_graph
@@ -78,6 +78,7 @@ class TurnContext:
     reason: str | None = None
     new_streak: int = 0
     notice_code: str | None = None
+    rule_question: bool = False
 
 
 def _state_to_context(state: support_graph.SupportState) -> TurnContext:
@@ -93,6 +94,7 @@ def _state_to_context(state: support_graph.SupportState) -> TurnContext:
         reason=state.get("reason"),
         new_streak=state.get("new_streak", 0),
         notice_code=state.get("notice_code"),
+        rule_question=state.get("rule_question", False),
     )
 
 
@@ -269,6 +271,56 @@ async def _persist_escalation(
 # --------------------------------------------------------------------------- the core
 
 
+async def _rule_answer(
+    ctx: TurnContext,
+    tenant: dict[str, Any],
+    message: str,
+    background_tasks: BackgroundTasks,
+    cfg: RunConfig,
+) -> AsyncIterator[dict[str, Any]]:
+    """The checked answer to a question about the return rules, or `ctx` turned into an
+    escalation."""
+    text = ""
+    try:
+        async for token in with_heartbeat(
+            answer_agent.stream_answer(
+                ctx.chunks,
+                ctx.history,
+                message,
+                ctx.low_relevance,
+                business_name=tenant.get("name") or "Our team",
+                business_tone=_tenant_tone(tenant),
+                cfg=cfg,
+                rule_question=True,
+            )
+        ):
+            if token == PING:
+                yield {"type": "ping"}
+            else:
+                text += token
+    except Exception as exc:  # noqa: BLE001 — nothing was shown yet, so a person takes over
+        _log.warning("answer about return rules failed", extra={"error": repr(exc)})
+        text = ""
+
+    sources = answer_agent.cited_sources(ctx.chunks, text)
+    if not any(s["cited"] for s in sources) or return_rules.promises_refund(text):
+        ctx.kind, ctx.reason, ctx.new_streak = "escalate", "low_relevance", ctx.new_streak + 1
+        return
+    text = f"{text.rstrip()}\n\n{return_rules.OFFER_PERSON}"
+    yield {"type": "token", "text": text}
+    yield {"type": "sources", "sources": sources}
+    yield {"type": "done"}
+    background_tasks.add_task(
+        _persist_answer,
+        str(ctx.conversation["id"]),
+        message,
+        text,
+        sources,
+        "answered",
+        ctx.new_streak,
+    )
+
+
 async def _run_turn(
     ctx: TurnContext,
     tenant: dict[str, Any],
@@ -306,6 +358,14 @@ async def _run_turn(
         yield {"type": "notice", **_notice_payload(ctx.notice_code or "demo_exhausted")}
         yield {"type": "done"}
         return
+
+    if ctx.kind == "answer" and ctx.rule_question:
+        # Held back until it is checked: an answer about the return rules needs a source and
+        # must not decide the customer's case. Otherwise, or if the AI fails, a person answers.
+        async for event in _rule_answer(ctx, tenant, message, background_tasks, cfg):
+            yield event
+        if ctx.kind == "answer":
+            return
 
     if ctx.kind == "escalate":
         text = _handoff_message()
