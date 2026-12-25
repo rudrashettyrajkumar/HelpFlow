@@ -453,6 +453,7 @@ async def cp_collect_stream_with_cfg(tenant, conversation, message, background_t
         (["Within 30 days ", "[1]."], True, 3, True),
         (["Within 30 days."], True, 3, False),  # no source
         (["Yes, we will refund you ", "[1]."], True, 3, False),  # decides the case
+        (["A dent counts as a fault ", "[1]."], True, 3, False),  # judges a condition
         ([], True, 3, False),  # the answer model fails
         (["Within 30 days [1]."], False, 3, False),  # no good match in the pages
         (["Within 30 days [1]."], True, 0, False),  # no pages at all

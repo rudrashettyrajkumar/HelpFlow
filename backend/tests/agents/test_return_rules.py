@@ -4,6 +4,8 @@ The first two tables ignore the model. The tests after them give the model's lab
 also wrong ones: a wrong label must never turn a request into an answer."""
 
 import json
+import re
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -314,4 +316,204 @@ async def test_other_questions_are_untouched(message):
     ],
 )
 def test_an_answer_may_state_rules_but_not_promise_a_refund(answer, promise):
-    assert return_rules.promises_refund(answer) is promise
+    assert return_rules.decides_case("Can I return a shelf?", answer) is promise
+
+
+SHORT_LEG = "Do you take back a desk with one leg shorter?"
+
+# Real answers from the live demo on 25 December 2026.
+LIVE_ANSWERS = [
+    (
+        "Can I return a shelf?",
+        "Yes—you can return a shelf. Shelves are eligible for a free return: we’ll email you a "
+        "return label, and you can send the item back at no cost[1].",
+    ),
+    (
+        "How long do I have to return something?",
+        "You can return any product within **30 days of delivery**[1].",
+    ),
+    (
+        "Who pays for shipping when I return a desk?",
+        "When you return a desk, the carrier is sent to collect it and the collection fee is "
+        "**39 euros**. This cost is charged to the customer — you would be responsible for "
+        "paying it[1].",
+    ),
+    (
+        "Can I return a shelf I no longer need?",
+        "Yes, you can return a shelf. According to our returns policy, any product can be "
+        "returned within 30 days of delivery as long as it’s clean and undamaged. Shelves are "
+        "eligible for a free return—you’ll receive a prepaid label by email to send it back. The "
+        "refund is processed after we inspect the item (within three working days) and usually "
+        "appears on your payment method within five working days. [1]",
+    ),
+]
+
+
+@pytest.mark.parametrize(("question", "answer"), LIVE_ANSWERS)
+def test_live_answers_that_state_rules_pass(question, answer):
+    assert not return_rules.decides_case(question, answer)
+
+
+def _shop_paragraphs():
+    pages = Path(__file__).resolve().parents[3] / "widget" / "public" / "demo-shop"
+    for page in ("returns", "warranty", "orders"):
+        html = (pages / page / "index.html").read_text(encoding="utf-8")
+        for text in re.findall(r"<p>(.*?)</p>", html, re.DOTALL):
+            yield re.sub(r"<[^>]+>", "", text)
+
+
+@pytest.mark.parametrize("rule", list(_shop_paragraphs()))
+def test_the_rules_from_the_pages_pass_word_for_word(rule):
+    assert not return_rules.decides_case("Can I return a shelf?", rule + " [1]")
+    # About a described fault the answer must also leave the decision to the team.
+    assert return_rules.decides_case(SHORT_LEG, rule + " [1]")
+    assert not return_rules.decides_case(
+        SHORT_LEG, rule + " [1] Our team decides about the item."
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        (
+            SHORT_LEG,
+            "You can return a desk within 30 days of delivery as long as it’s clean and "
+            "undamaged. Desks that were made to custom measurements are only returnable if they "
+            "are faulty — so a desk with a leg that is shorter than it should be would be "
+            "considered a fault and eligible for return [3].",
+        ),
+        (SHORT_LEG, "Yes, within 30 days of delivery [1]."),
+        (SHORT_LEG, "A shorter leg counts as a fault [1]."),
+        (SHORT_LEG, "A desk with a shorter leg qualifies [1]."),
+        (SHORT_LEG, "That is a manufacturing defect [1]."),
+        (SHORT_LEG, "This would be faulty, so our carrier collects it [1]."),
+        (SHORT_LEG, "Returns take 30 days, and it is covered by the warranty [1]."),
+        (
+            SHORT_LEG,
+            "A desk with a shorter leg is faulty and can be sent back [1].",
+        ),
+        (
+            SHORT_LEG,
+            "We take back desks with this problem within 30 days [1].",
+        ),
+        (
+            SHORT_LEG,
+            "Since the leg is shorter, the desk is not undamaged and cannot be returned [1].",
+        ),
+        (
+            SHORT_LEG,
+            "A leg that is too short falls under faults in materials and workmanship [1].",
+        ),
+        (
+            SHORT_LEG,
+            "That meets the conditions for a return [1].",
+        ),
+        (
+            SHORT_LEG,
+            "Desks with uneven legs are returnable [1].",
+        ),
+        (
+            SHORT_LEG,
+            "You can send the desk back within 30 days [1].",
+        ),
+        (
+            SHORT_LEG,
+            "An uneven leg is a fault in workmanship [1].",
+        ),
+        (
+            SHORT_LEG,
+            "We do take back such desks [1].",
+        ),
+        (
+            SHORT_LEG,
+            "A desk with one leg shorter can be returned within 30 days [1].",
+        ),
+        (
+            "Can I return a shelf with a crack?",
+            "The shelf must be undamaged [1], so a crack rules out a return. The team"
+            " decides about the item.",
+        ),
+        (
+            "Can I return a shelf with a crack?",
+            "A crack happens in transport, that is fine for a return [1]. Our team ch"
+            "ecks it.",
+        ),
+        (
+            "Can I return a shelf with a crack?",
+            "Returns are possible here [1].",
+        ),
+        (
+            "Can I return a shelf with a crack?",
+            "Our team decides, but usually cracks are accepted [1].",
+        ),
+        (
+            "Can I return a desk that arrived damaged?",
+            "Damaged desks can be returned within 30 days [1]. Our team will check it"
+            ".",
+        ),
+        (
+            "Can I return a desk that arrived damaged?",
+            "Desks damaged on delivery are free to return [1].",
+        ),
+        (
+            "What if a desk is missing screws?",
+            "Missing screws are no reason for a return [1]. A person decides.",
+        ),
+        (
+            "What if a desk is missing screws?",
+            "We send missing parts for free [1].",
+        ),
+        ("Can I return a scratched shelf?", "You can return it within 30 days [1]."),
+        ("Can I return a scratched shelf?", "No, it must be undamaged [1]."),
+        ("Can I return a used desk?", "It cannot be returned, since it must be clean [1]."),
+        ("Can I return a shelf?", "Used shelves would not be accepted [1]."),
+        ("Can I return a shelf?", "A shelf with marks is eligible for a refund [1]."),
+    ],
+)
+def test_an_answer_that_judges_a_case_is_not_shown(question, answer):
+    assert return_rules.decides_case(question, answer)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "You can return any product within 30 days if it is clean and undamaged [1]. Our team "
+        "decides about the item.",
+        "Products must be undamaged [1]. Our team decides whether this counts as a fault.",
+        "Any product can be returned within 30 days if it is clean and undamaged [1]. The"
+        " team decides about the item.",
+        "Our returns policy says that a product must be clean and undamaged [1]. Custom d"
+        "esks can only be returned if they are faulty [1]. Our team will look at your des"
+        "k and decide.",
+        "For desks, a carrier collects them for 39 euros [1]. The team decides if the des"
+        "k qualifies.",
+        "Products can be returned within 30 days of delivery [1]. A team member decides i"
+        "f a shorter leg is a fault.",
+    ],
+)
+def test_a_rule_that_leaves_the_decision_to_the_team_passes(answer):
+    assert not return_rules.decides_case(SHORT_LEG, answer)
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        (
+            "Can I return a shelf with a crack?",
+            "Products can be returned within 30 days of delivery and must be clean an"
+            "d undamaged [1]. Our team decides about your shelf.",
+        ),
+        (
+            "Can I return a desk that arrived damaged?",
+            "Returns are possible within 30 days of delivery [1]. Custom desks can on"
+            "ly be returned if they are faulty [1]. The team decides about the item.",
+        ),
+        (
+            "Can I return a used desk?",
+            "You can return any product within 30 days of delivery; it must be clean "
+            "and undamaged [1]. The team decides about the item.",
+        ),
+    ],
+)
+def test_other_rules_that_leave_the_decision_to_the_team_pass(question, answer):
+    assert not return_rules.decides_case(question, answer)

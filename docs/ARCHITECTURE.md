@@ -402,7 +402,7 @@ revokes `anon`/`authenticated` on all views and tables, makes the views
 **Return rules** (`backend/agents/return_rules.py`): the label `return_rules` marks a question
 about how returns work in general. Fixed checks on the message decide: a clear request goes to a
 person whatever the label says, and only a message made of general questions is answered. Such an
-answer is held back until it cites a source and promises nothing; with no good match, or when a
+answer is held back until it cites a source, promises nothing and judges no fault or condition; with no good match, or when a
 model fails, a person takes over. To send these questions to a person as well, add `return_rules`
 to `SENSITIVE_INTENTS`.
 

@@ -303,7 +303,9 @@ async def _rule_answer(
         text = ""
 
     sources = answer_agent.cited_sources(ctx.chunks, text)
-    if not any(s["cited"] for s in sources) or return_rules.promises_refund(text):
+    if not any(s["cited"] for s in sources) or return_rules.decides_case(
+        message, text
+    ):
         ctx.kind, ctx.reason, ctx.new_streak = "escalate", "low_relevance", ctx.new_streak + 1
         return
     text = f"{text.rstrip()}\n\n{return_rules.OFFER_PERSON}"
