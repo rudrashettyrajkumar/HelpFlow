@@ -130,6 +130,43 @@ _PROMISE = _any(
     r" (?:a |your |the )?(?:full )?(?:refund|money)\b",
 )
 
+# Wording that decides what a fault or a condition counts as. Only the team can do that.
+_JUDGEMENT = _any(
+    r"\b(?:is|are|be|been|was|were|as) (?:\w+ )?(?:considered|regarded|deemed|classed"
+    r"|classified)\b",
+    r"\b(?:would|could|might|should|will) (?:\w+ )?(?:be|count|qualify) (?:\w+ ){0,3}"
+    r"(?:fault\w*|defect\w*|damaged?|returnable|refundable|covered|accepted|acceptable)\b",
+    r"\bcounts? as\b",
+    r"\bqualif(?:y|ies|ied)\b",
+    r"\beligible for (?:a )?(?:full )?(?:returns?|refunds?)\b",
+    r"\b(?:this|that|it|your \w+|such an? \w+) (?:is|are|falls|would be)"
+    r" (?:\w+ )?(?:covered|under)\b",
+    r"\b(?:this|that|it|which) (?:is|sounds like|looks like|means it is) (?:an? )?(?:\w+ )?"
+    r"(?:fault\w*|defect\w*)\b",
+)
+
+# A question that describes a fault or a condition is different: any answer sounds like a
+# verdict on it. It passes only if it leaves the decision to the team and gives no verdict.
+_CONDITION = _any(
+    r"\b(?:broken?|damag\w*|fault\w*|defect\w*|scratch\w*|crack\w*|missing|wobbl\w*|short(?:er)?"
+    r"|bent|stain\w*|used|dent\w*|loose|wrong|opened|assembled|worn|chipped|torn|dirty|marks?"
+    r"|crooked|holes?|fell|split|warped|peel\w*)\b",
+)
+_VERDICT = _any(
+    r"^\W*(?:yes|no|yeah|sure|of course|absolutely|certainly)\b",
+    r"\byou (?:can|could|may|cannot|can't|can not) (?:\w+ )?(?:return|send back|exchange)"
+    r" (?:it|this|that|them|such|the)\b",
+    r"\b(?:it|this|that|such an? \w+) (?:can|could|may|cannot|can't) (?:\w+ )?be"
+    r" (?:returned|refunded|exchanged|sent back)\b",
+    r"\b(?:such(?! as\b)|this|these|those)\b",
+    r"\b(?:is|are) an? (?:\w+ )?(?:fault|defect)\b",
+    r"\bthat (?:meets|falls|is)\b",
+)
+_TEAM_DECIDES = re.compile(
+    r"\b(?:team|person|colleague)\b[^.!?]*\b(?:decid\w*|check\w*|look\w*|assess\w*)\b",
+    re.IGNORECASE,
+)
+
 
 def _plain(text: str) -> str:
     return " ".join(text.replace("’", "'").split())
@@ -178,6 +215,25 @@ OFFER_PERSON = (
 )
 
 
-def promises_refund(answer: str) -> bool:
-    """Does the answer decide the customer's own case instead of stating a rule?"""
-    return bool(_PROMISE.search(_plain(answer.replace("*", ""))))
+def decides_case(question: str, answer: str) -> bool:
+    """Does the answer promise a refund, or judge a fault or condition, instead of stating a
+    rule from the pages?"""
+    text = _plain(answer.replace("*", ""))
+    if _PROMISE.search(text):
+        return True
+    # "Our team decides whether it counts as a fault" judges nothing.
+    rules = re.sub(
+        r"\b(?:whether|decides? if)\b[^.,;!?]*", "decides", text, flags=re.IGNORECASE
+    )
+    if _JUDGEMENT.search(rules):
+        return True
+    described = {word.lower() for word in _CONDITION.findall(_plain(question))}
+    if not described:
+        return False
+    if not _TEAM_DECIDES.search(text) or _VERDICT.search(rules):
+        return True
+    # Naming the described condition outside a quoted rule ("unless they are faulty") means
+    # that the rule was applied to it.
+    rules = re.sub(r"\b(?:unless|if) (?:it|they) (?:is|are) \w+", "", rules, flags=re.IGNORECASE)
+    words = re.findall(r"[a-z]+", rules.lower().replace("you used", ""))
+    return any(word.startswith(stem[:5]) for word in words for stem in described)
